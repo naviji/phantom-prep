@@ -42,6 +42,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 860px) { .play { grid-template-columns: 1fr; } }
 .board-col { width: 100%; }
 .board { width: 100%; aspect-ratio: 1; }
+/* chessground offsets the file letters 24px right, past the board's edge */
+.board.cg-wrap coords.files { left: 0; }
+.board.cg-wrap coords.files coord { text-align: right; padding-right: 3px; }
 .player-strip { padding: 6px 2px; display: flex; align-items: center; gap: 6px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid #888; }
 .dot.white { background: #f2f2f2; }
@@ -70,3 +73,7 @@ table.moves .bar { position: absolute; left: 0; top: 4px; bottom: 4px; backgroun
 .mv.maia { color: var(--maia); }
 details summary { cursor: pointer; }
 footer { margin-top: 24px; }
+@media (max-width: 600px) {
+  .app { padding: 10px; }
+  h1 .tag { display: block; margin: 4px 0 0; }
+}
