@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OpeningTree } from '../src/tree/openingTree'
-import { chooseMove, DEFAULT_SETTINGS, maiaCandidates, weightedPick } from '../src/bot/phantom'
+import { applyVariety, chooseMove, DEFAULT_SETTINGS, maiaCandidates, weightedPick } from '../src/bot/phantom'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1'
@@ -53,14 +53,29 @@ describe('chooseMove', () => {
   })
 })
 
+describe('variety', () => {
+  const dist = [{ p: 0.75 }, { p: 0.25 }]
+  it('keeps true frequencies at 1, sharpens below and flattens above', () => {
+    expect(applyVariety(dist, 1).map((c) => c.p)).toEqual([0.75, 0.25])
+    expect(applyVariety(dist, 0).map((c) => c.p)).toEqual([1, 0])
+    const flat = applyVariety(dist, 2).map((c) => c.p)
+    expect(flat[0]).toBeCloseTo(Math.sqrt(0.75) / (Math.sqrt(0.75) + Math.sqrt(0.25)))
+    expect(flat[1]).toBeGreaterThan(0.25)
+  })
+
+  it('makes the bot always play the main move at 0', async () => {
+    const d = await chooseMove(blackTree(), AFTER_E4, vi.fn(), { ...DEFAULT_SETTINGS, variety: 0 }, () => 0.99)
+    expect(d.uci).toBe('c7c5')
+  })
+})
+
 describe('maiaCandidates', () => {
-  it('drops unlikely moves and renormalises, or keeps only the top move', () => {
+  it('drops unlikely moves and renormalises', () => {
     const pol = { a: 0.5, b: 0.3, c: 0.04, d: 0.16 }
     const kept = maiaCandidates(pol, DEFAULT_SETTINGS)
     expect(kept.map((c) => c.uci)).toEqual(['a', 'b', 'd'])
     expect(kept[0].p).toBeCloseTo(0.5 / 0.96)
     expect(kept.reduce((s, c) => s + c.p, 0)).toBeCloseTo(1)
-    expect(maiaCandidates(pol, { ...DEFAULT_SETTINGS, maiaTopMove: true })).toEqual([{ uci: 'a', p: 1 }])
     // the top move survives even under the floor
     expect(maiaCandidates({ x: 0.03, y: 0.02 }, DEFAULT_SETTINGS).map((c) => c.uci)).toEqual(['x'])
   })

@@ -5,17 +5,18 @@ import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import { Chess, SQUARES } from 'chess.js'
 import 'chessground/assets/chessground.base.css'
-import 'chessground/assets/chessground.brown.css'
 import 'chessground/assets/chessground.cburnett.css'
 
 export interface BoardProps {
   fen: string
   orientation: 'white' | 'black'
-  /** Side the user may move now, or undefined when it is not their turn. */
+  /** Side the user may move now, or undefined when they can't move. */
   movable?: 'white' | 'black'
   lastMove?: [string, string]
   shapes?: DrawShape[]
-  onMove: (from: string, to: string) => void
+  /** Change to force the board back to `fen` (e.g. after a cancelled promotion). */
+  version?: number
+  onMove?: (from: string, to: string) => void
 }
 
 function legalDests(fen: string): Map<Key, Key[]> {
@@ -28,30 +29,50 @@ function legalDests(fen: string): Map<Key, Key[]> {
   return dests
 }
 
-export function Board({ fen, orientation, movable, lastMove, shapes, onMove }: BoardProps) {
+export function Board({ fen, orientation, movable, lastMove, shapes, version, onMove }: BoardProps) {
   const el = useRef<HTMLDivElement>(null)
   const api = useRef<Api | null>(null)
   const onMoveRef = useRef(onMove)
+  const shapesRef = useRef<DrawShape[]>([])
   useEffect(() => {
     onMoveRef.current = onMove
   })
+  // Arrows drawn while the board has no size (hidden, or not laid out yet) get NaN coordinates.
+  const visible = () => {
+    const box = el.current?.isConnected ? el.current.getBoundingClientRect() : null
+    return !!box && box.width > 0 && box.height > 0
+  }
+  const drawShapes = () => {
+    const cg = api.current
+    if (!cg) return
+    if (visible()) cg.setAutoShapes(shapesRef.current)
+    else cg.state.drawable.autoShapes = [] // no render: it would measure a zero-size board
+  }
 
   useEffect(() => {
     api.current = Chessground(el.current!, {
-      animation: { duration: 150 },
+      animation: { duration: 180 },
       highlight: { lastMove: true, check: true },
       premovable: { enabled: false },
-      movable: { free: false, showDests: true, events: { after: (o, d) => onMoveRef.current(o, d) } },
+      draggable: { showGhost: true },
+      drawable: { enabled: true },
+      movable: { free: false, showDests: true, events: { after: (o, d) => onMoveRef.current?.(o, d) } },
     })
     // chessground caches the board's position; recompute it when layout moves the board
-    const ro = new ResizeObserver(() => api.current?.redrawAll())
+    // React detaches the element before this effect's cleanup runs, so skip boards that aren't laid out.
+    const ro = new ResizeObserver(() => {
+      if (!visible()) return
+      api.current?.redrawAll()
+      drawShapes()
+    })
     ro.observe(el.current!)
     ro.observe(document.body)
     return () => {
       ro.disconnect()
+      if (api.current) api.current.state.drawable.autoShapes = []
       api.current?.destroy()
     }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const turn = fen.split(' ')[1] === 'w' ? 'white' : 'black'
@@ -64,11 +85,13 @@ export function Board({ fen, orientation, movable, lastMove, shapes, onMove }: B
       lastMove: lastMove as Key[] | undefined,
       movable: { color: movable, dests: movable ? legalDests(fen) : new Map() },
     })
-  }, [fen, orientation, movable, lastMove])
+    api.current?.selectSquare(null)
+  }, [fen, orientation, movable, lastMove?.[0], lastMove?.[1], version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    api.current?.setAutoShapes(shapes ?? [])
-  }, [shapes, fen])
+    shapesRef.current = shapes ?? []
+    drawShapes()
+  }, [shapes, fen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div className="board" ref={el} data-testid="board" />
 }

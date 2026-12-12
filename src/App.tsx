@@ -1,487 +1,264 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Chess } from 'chess.js'
-import type { DrawShape } from 'chessground/draw'
-import { Board } from './components/Board'
-import {
-  loadChessComPlayer,
-  representativeRating,
-  TIME_CLASSES,
-  type ChessComPlayer,
-  type LoadFilters,
-  type LoadProgress,
-  type TimeClass,
-} from './tree/chessCom'
-import type { Color } from './tree/openingTree'
-import { chooseMove, DEFAULT_SETTINGS, type BotSettings, type Decision } from './bot/phantom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Logo } from './components/ui'
+import { Home } from './screens/Home'
+import { LoadingPanel } from './screens/Loading'
+import { Opponent } from './screens/Opponent'
+import { GameScreen } from './screens/Game'
+import { phantomSeat } from './screens/game/dialogs'
+import { useLoader } from './game/useLoader'
+import type { ClockSetting } from './game/useGame'
+import type { Seat, Seats } from './game/seats'
+import { DEFAULT_SETTINGS, type BotSettings } from './bot/phantom'
 import { Maia, type MaiaStatus } from './maia/maia'
-import { clampRating, MAIA_MAX_RATING, MAIA_MIN_RATING } from './maia/encode'
+import { Stockfish } from './engine/stockfish'
+import { clampRating } from './maia/encode'
+import { SITE_TIME_CLASSES, type LoadOptions, type PlayerData, type Site, type TimeClass } from './tree/games'
+import { exportJson, exportPgn, importPlayer } from './tree/player'
+import type { Color } from './tree/openingTree'
+import { pref, rememberPlayer, setPref } from './data/notable'
+import { cacheClear } from './lib/cache'
 
-const START_FEN = new Chess().fen()
+type Screen = 'home' | 'opponent' | 'game'
 
-interface Ply {
-  san: string
-  uci: string
-  fen: string
-  by: 'you' | 'phantom'
-  decision?: Decision
-}
-
-const pct = (p: number) => `${Math.round(p * 100)}%`
-const opposite = (c: Color): Color => (c === 'white' ? 'black' : 'white')
-
-function scoreText(w: number, d: number, l: number) {
-  const n = w + d + l
-  return n ? `${Math.round(((w + d / 2) / n) * 100)}%` : '–'
-}
-
-function gameOverText(chess: Chess, phantomColor: Color, username: string) {
-  if (chess.isCheckmate()) {
-    const loser = chess.turn() === 'w' ? 'white' : 'black'
-    return loser === phantomColor ? 'Checkmate. You win.' : `Checkmate. ${username} wins.`
-  }
-  if (chess.isStalemate()) return 'Stalemate.'
-  if (chess.isThreefoldRepetition()) return 'Draw by repetition.'
-  if (chess.isInsufficientMaterial()) return 'Draw: insufficient material.'
-  if (chess.isDraw()) return 'Draw by the fifty-move rule.'
-  return null
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export default function App() {
-  const [username, setUsername] = useState('')
-  const [filters, setFilters] = useState<LoadFilters>({
-    timeClasses: ['rapid'],
-    months: 12,
-    ratedOnly: true,
-  })
-  const [progress, setProgress] = useState<LoadProgress | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [player, setPlayer] = useState<ChessComPlayer | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
+  const [screen, setScreen] = useState<Screen>('home')
+  const [site, setSite] = useState<Site>(() => pref('site', 'chesscom'))
+  const [username, setUsername] = useState(() => pref('username', ''))
+  const [options, setOptions] = useState<LoadOptions>(() => pref('options', { timeClass: 'rapid', months: 12, ratedOnly: true }))
+  const [player, setPlayer] = useState<PlayerData | null>(null)
+  const [homeError, setHomeError] = useState<string>()
+  const loader = useLoader()
 
+  const [userColor, setUserColor] = useState<Color | 'random'>('white')
+  const [clock, setClock] = useState<ClockSetting | null>(() => pref('clock', null))
+  const [speed, setSpeed] = useState<'instant' | 'human'>(() => pref('speed', 'human'))
+  const [settings, setSettings] = useState<BotSettings>(() => ({ ...DEFAULT_SETTINGS, ...pref('settings', {}) }))
+  const [userRating, setUserRating] = useState(() => pref('userRating', 1500))
+  const [seats, setSeats] = useState<Seats>({ white: { kind: 'human' }, black: { kind: 'human' } })
+  const [gameKey, setGameKey] = useState(0)
+  const [toastText, setToastText] = useState<string | null>(null)
+
+  useEffect(() => setPref('site', site), [site])
+  useEffect(() => setPref('options', options), [options])
+  useEffect(() => setPref('clock', clock), [clock])
+  useEffect(() => setPref('speed', speed), [speed])
+  useEffect(() => setPref('settings', settings), [settings])
+  useEffect(() => setPref('userRating', userRating), [userRating])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen])
+
+  // ---- engines, created on first use ----
   const [maiaStatus, setMaiaStatus] = useState<MaiaStatus>({ state: 'idle' })
   const maiaRef = useRef<Maia | null>(null)
-
-  const [userColor, setUserColor] = useState<Color>('white')
-  const [phantomRating, setPhantomRating] = useState(1500)
-  const [userRating, setUserRating] = useState(1500)
-  const [settings, setSettings] = useState<BotSettings>(DEFAULT_SETTINGS)
-  const [showArrows, setShowArrows] = useState(true)
-
-  const [plies, setPlies] = useState<Ply[]>([])
-  const [thinking, setThinking] = useState(false)
-  const [botError, setBotError] = useState<string | null>(null)
-  const gameId = useRef(0)
-
-  const phantomColor = opposite(userColor)
-  const tree = player ? player[phantomColor] : null
-  const fen = plies.length ? plies[plies.length - 1].fen : START_FEN
-  const chess = useMemo(() => new Chess(fen), [fen])
-  const turn: Color = chess.turn() === 'w' ? 'white' : 'black'
-  const over = player ? gameOverText(chess, phantomColor, player.username) : null
-
-  const startMaia = () => {
+  const startMaia = useCallback(() => {
     if (!maiaRef.current) maiaRef.current = new Maia(setMaiaStatus)
-  }
-  useEffect(() => () => maiaRef.current?.terminate(), [])
+  }, [])
+  const retryMaia = useCallback(() => {
+    maiaRef.current?.terminate()
+    maiaRef.current = new Maia(setMaiaStatus)
+  }, [])
+  const maia = useCallback(() => {
+    startMaia()
+    return maiaRef.current!
+  }, [startMaia])
+  const sfRef = useRef<Stockfish | null>(null)
+  const stockfish = useCallback(() => (sfRef.current ??= new Stockfish()), [])
+  const analysisRef = useRef<Stockfish | null>(null)
+  const analysisEngine = useCallback(() => (analysisRef.current ??= new Stockfish()), [])
+  useEffect(
+    () => () => {
+      maiaRef.current?.terminate()
+      sfRef.current?.terminate()
+      analysisRef.current?.terminate()
+    },
+    [],
+  )
 
-  async function load(e: React.FormEvent) {
-    e.preventDefault()
-    abortRef.current?.abort()
-    const ctrl = new AbortController()
-    abortRef.current = ctrl
-    setLoadError(null)
-    setPlayer(null)
-    setProgress({ archivesDone: 0, archivesTotal: 0, games: 0 })
-    startMaia() // download the model while the games load
-    try {
-      const p = await loadChessComPlayer(username, filters, setProgress, ctrl.signal)
-      const r = clampRating(representativeRating(p) ?? 1500)
-      setPhantomRating(r)
-      setUserRating(r)
-      // face the colour they have more games with, where their tree is deepest
-      setUserColor(p.black.games >= p.white.games ? 'white' : 'black')
-      setPlies([])
-      setPlayer(p)
-    } catch (err) {
-      if (!ctrl.signal.aborted) setLoadError(err instanceof Error ? err.message : String(err))
-    } finally {
-      if (abortRef.current === ctrl) setProgress(null)
-    }
-  }
-
-  const newGame = useCallback(() => {
-    gameId.current++
-    setPlies([])
-    setThinking(false)
-    setBotError(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const toast = useCallback((text: string) => {
+    setToastText(text)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToastText(null), 2500)
   }, [])
 
-  // The phantom moves whenever it is its turn.
+  const opened = (p: PlayerData) => {
+    setPlayer(p)
+    setUserRating((r) => (pref('userRating', null) === null ? clampRating(p.rating ?? r) : r))
+    // face the colour they have more games with, where their tree is deepest
+    setUserColor(p.black.games >= p.white.games ? 'white' : 'black')
+    if (p.from !== 'file') rememberPlayer({ site: p.ref.site, username: p.ref.username, displayName: p.profile.displayName, avatar: p.profile.avatar, title: p.profile.title })
+    setScreen('opponent')
+    const url = new URL(location.href)
+    url.search = p.from === 'file' ? '' : `?site=${p.ref.site}&u=${encodeURIComponent(p.ref.username)}&tc=${p.options.timeClass}`
+    history.replaceState(null, '', url)
+  }
+
+  const play = async (s: Site, u: string, tc?: TimeClass) => {
+    setHomeError(undefined)
+    setSite(s)
+    setUsername(u)
+    setPref('username', u)
+    const opts = { ...options, timeClass: tc ?? options.timeClass }
+    if (!SITE_TIME_CLASSES[s].includes(opts.timeClass)) opts.timeClass = 'blitz'
+    setOptions(opts)
+    startMaia() // download the model while the games load
+    const p = await loader.load(s, u, opts)
+    if (p) opened(p)
+  }
   useEffect(() => {
-    if (!player || !tree || over || turn !== phantomColor) return
-    const id = gameId.current
-    const maia = maiaRef.current!
-    let cancelled = false
-    setThinking(true)
-    setBotError(null)
-    const started = performance.now()
-    chooseMove(tree, fen, (f) => maia.evaluate(f, phantomRating, userRating).then((r) => r.policy), settings)
-      .then(async (decision) => {
-        // a short pause so book moves don't land instantly
-        const wait = 350 - (performance.now() - started)
-        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-        if (cancelled || id !== gameId.current) return
-        const c = new Chess(fen)
-        const m = c.move({ from: decision.uci.slice(0, 2), to: decision.uci.slice(2, 4), promotion: decision.uci[4] })
-        setPlies((ps) => [...ps, { san: m.san, uci: decision.uci, fen: c.fen(), by: 'phantom', decision }])
-      })
-      .catch((err) => {
-        if (!cancelled) setBotError(err instanceof Error ? err.message : String(err))
-      })
-      .finally(() => {
-        if (!cancelled) setThinking(false)
-      })
-    return () => {
-      cancelled = true
+    if (loader.state.status === 'error') setHomeError(loader.state.message)
+  }, [loader.state])
+
+  // links like ?site=lichess&u=drnykterstein&tc=bullet open that player
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    const u = q.get('u')
+    if (u) {
+      const s = (q.get('site') === 'lichess' ? 'lichess' : 'chesscom') as Site
+      const tc = q.get('tc') as TimeClass | null
+      void play(s, u, tc && SITE_TIME_CLASSES[s].includes(tc) ? tc : undefined)
     }
-    // settings are read at move time; changing them should not replay a move
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen, player, phantomColor, over])
+  }, [])
 
-  const onUserMove = (from: string, to: string) => {
-    const c = new Chess(fen)
-    const piece = c.get(from as never)
-    const promotion = piece?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined
+  const importFile = async (f: File) => {
+    setHomeError(undefined)
     try {
-      const m = c.move({ from, to, promotion })
-      setPlies((ps) => [...ps, { san: m.san, uci: from + to + (promotion ?? ''), fen: c.fen(), by: 'you' }])
-    } catch {
-      setPlies((ps) => [...ps]) // illegal: re-sync the board
+      const p = importPlayer(await f.text(), options, username)
+      startMaia()
+      opened(p)
+    } catch (e) {
+      setHomeError(e instanceof Error ? e.message : String(e))
     }
   }
 
-  const takeBack = () => {
-    gameId.current++
-    setThinking(false)
-    setPlies((ps) => {
-      // drop back to the last position where it was the user's turn
-      let n = ps.length - 1
-      while (n >= 0 && ps[n].by !== 'you') n--
-      return n >= 0 ? ps.slice(0, n) : ps
-    })
+  const startGame = () => {
+    if (!player) return
+    const color: Color = userColor === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : userColor
+    const phantom = phantomSeat(player)
+    setSeats(color === 'white' ? { white: { kind: 'human' }, black: phantom } : { white: phantom, black: { kind: 'human' } })
+    setGameKey((k) => k + 1)
+    setScreen('game')
   }
 
-  const switchSides = (c: Color) => {
-    setUserColor(c)
-    newGame()
+  const exportGames = (kind: 'json' | 'pgn', p: PlayerData | null = player) => {
+    if (!p) return
+    const base = `${p.ref.username}-${p.options.timeClass}`
+    if (kind === 'json') download(`${base}.phantom.json`, exportJson(p), 'application/json')
+    else download(`${base}.pgn`, exportPgn(p), 'application/x-chess-pgn')
+    toast(`Saved ${p.raw.length} games`)
   }
 
-  const treeHere = tree ? tree.movesAt(fen) : []
-  const treeGames = treeHere.reduce((s, m) => s + m.stats.count, 0)
-  const lastPhantom = [...plies].reverse().find((p) => p.by === 'phantom')
-  const lastPly = plies[plies.length - 1]
+  const setSeat = (c: Color, s: Seat) => setSeats((ss) => ({ ...ss, [c]: s }))
+  // the phantom on the board, for exports from the game screen
+  const boardPhantom = seats.white.kind === 'phantom' ? seats.white.player : seats.black.kind === 'phantom' ? seats.black.player : player
 
-  const shapes: DrawShape[] = showArrows
-    ? treeHere.slice(0, 4).map((m) => ({
-        orig: m.uci.slice(0, 2) as never,
-        dest: m.uci.slice(2, 4) as never,
-        brush: turn === phantomColor ? 'paleBlue' : 'paleGreen',
-        modifiers: { lineWidth: 4 + Math.round((m.stats.count / treeGames) * 10) },
-      }))
-    : []
-
-  const loading = progress !== null
+  const goHome = () => {
+    loader.cancel()
+    setScreen('home')
+    history.replaceState(null, '', location.pathname)
+  }
 
   return (
-    <div className="app">
-      <header>
-        <h1>
-          Phantom Prep <span className="tag">play against anyone's chess.com history</span>
-        </h1>
+    <div className={`app screen-${screen}`}>
+      <header className="topbar">
+        <button className="brand" onClick={goHome} aria-label="Phantom Prep home">
+          <Logo size={30} />
+          <span className="brand-name">Phantom Prep</span>
+        </button>
+        {screen === 'game' && (
+          <button className="btn-secondary topbar-new" onClick={goHome}>New opponent</button>
+        )}
       </header>
 
-      <form className="card load" onSubmit={load}>
-        <label className="grow">
-          chess.com username
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. hikaru"
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
-        </label>
-        <label>
-          Time control you'll face
-          <select
-            value={filters.timeClasses[0]}
-            onChange={(e) => setFilters((f) => ({ ...f, timeClasses: [e.target.value as TimeClass] }))}
-          >
-            {TIME_CLASSES.map((tc) => (
-              <option key={tc} value={tc}>
-                {tc}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Games from
-          <select aria-label="Games from" value={filters.months} onChange={(e) => setFilters((f) => ({ ...f, months: Number(e.target.value) }))}>
-            <option value={3}>last 3 months</option>
-            <option value={6}>last 6 months</option>
-            <option value={12}>last 12 months</option>
-            <option value={24}>last 2 years</option>
-            <option value={0}>all time</option>
-          </select>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={filters.ratedOnly}
-            onChange={(e) => setFilters((f) => ({ ...f, ratedOnly: e.target.checked }))}
-          />
-          rated only
-        </label>
-        <button type="submit" disabled={loading || !filters.timeClasses.length}>
-          {loading ? 'Loading…' : 'Load games'}
-        </button>
-      </form>
-
-      {loading && (
-        <p className="status" role="status">
-          {progress.archivesTotal
-            ? `Reading month ${progress.archivesDone} of ${progress.archivesTotal}… ${progress.games} games so far`
-            : 'Finding their games…'}
-        </p>
-      )}
-      {loadError && <p className="error" role="alert">{loadError}</p>}
-      <MaiaBadge status={maiaStatus} />
-
-      {player && tree && (
-        <main className="play">
-          <div className="board-col">
-            <div className="player-strip">
-              <span className={`dot ${phantomColor}`} /> {player.username} (phantom)
-              <span className="muted"> · Maia {phantomRating}</span>
-            </div>
-            <Board
-              fen={fen}
-              orientation={userColor}
-              movable={!over && turn === userColor ? userColor : undefined}
-              lastMove={lastPly ? [lastPly.uci.slice(0, 2), lastPly.uci.slice(2, 4)] : undefined}
-              shapes={shapes}
-              onMove={onUserMove}
-            />
-            <div className="player-strip">
-              <span className={`dot ${userColor}`} /> You
-            </div>
-            <div className="buttons">
-              <button onClick={newGame}>New game</button>
-              <button onClick={takeBack} disabled={!plies.some((p) => p.by === 'you')}>
-                Take back
-              </button>
-            </div>
+      <main className="main">
+        {loader.state.status === 'loading' && screen === 'home' ? (
+          <div className="loading-screen">
+            <LoadingPanel state={loader.state} maia={maiaStatus} timeClass={options.timeClass} onCancel={loader.cancel} />
           </div>
+        ) : screen === 'home' ? (
+          <Home
+            site={site}
+            setSite={setSite}
+            options={options}
+            setOptions={setOptions}
+            username={username}
+            setUsername={setUsername}
+            error={homeError}
+            onPlay={play}
+            onImport={importFile}
+          />
+        ) : screen === 'opponent' && player ? (
+          <Opponent
+            player={player}
+            phantomRating={clampRating(player.rating ?? 1500)}
+            userColor={userColor}
+            setUserColor={setUserColor}
+            clock={clock}
+            setClock={setClock}
+            speed={speed}
+            setSpeed={setSpeed}
+            onPlay={startGame}
+            onBack={goHome}
+            onExport={(k) => exportGames(k)}
+          />
+        ) : screen === 'game' ? (
+          <GameScreen
+            seats={seats}
+            setSeat={setSeat}
+            settings={settings}
+            setSettings={setSettings}
+            userRating={userRating}
+            setUserRating={(r) => {
+              setUserRating(r)
+              setPref('userRating', r)
+            }}
+            speed={speed}
+            setSpeed={setSpeed}
+            clock={clock}
+            options={boardPhantom?.options ?? options}
+            maia={maia}
+            maiaStatus={maiaStatus}
+            startMaia={startMaia}
+            retryMaia={retryMaia}
+            stockfish={stockfish}
+            analysisEngine={analysisEngine}
+            gameKey={gameKey}
+            onRematch={() => setGameKey((k) => k + 1)}
+            onSwitchSides={() => {
+              setSeats((s) => ({ white: s.black, black: s.white }))
+              setGameKey((k) => k + 1)
+            }}
+            onNewOpponent={goHome}
+            onExport={(k) => exportGames(k, boardPhantom)}
+            onClearCache={async () => {
+              await cacheClear()
+              toast('Saved games cleared')
+            }}
+            toast={toast}
+          />
+        ) : null}
+      </main>
 
-          <div className="side">
-            <section className="card">
-              <div className="summary">
-                <strong>{player.username}</strong>: {player.white.games} games as White, {player.black.games} as Black
-              </div>
-              <div className="row">
-                <span>You play</span>
-                <div className="seg">
-                  {(['white', 'black'] as Color[]).map((c) => (
-                    <button key={c} className={userColor === c ? 'on' : ''} onClick={() => switchSides(c)}>
-                      {c === 'white' ? 'White' : 'Black'}
-                    </button>
-                  ))}
-                </div>
-                <span className="muted">
-                  against their {phantomColor} repertoire ({tree.games} games)
-                </span>
-              </div>
-            </section>
-
-            <section className="card" aria-live="polite">
-              {over ? (
-                <p className="result">{over}</p>
-              ) : thinking ? (
-                <p>
-                  {player.username} is thinking
-                  {maiaStatus.state === 'loading' && turn === phantomColor ? ' (waiting for Maia to load)' : ''}…
-                </p>
-              ) : turn === userColor ? (
-                <p>Your move.</p>
-              ) : null}
-              {botError && <p className="error">{botError}</p>}
-              {lastPhantom?.decision && <DecisionView ply={lastPhantom} rating={phantomRating} />}
-            </section>
-
-            <section className="card">
-              <h2>
-                Their games from this position{' '}
-                <span className="muted">
-                  {turn === phantomColor ? `(${player.username} to move)` : '(what opponents played)'}
-                </span>
-              </h2>
-              {treeHere.length ? (
-                <table className="moves">
-                  <thead>
-                    <tr>
-                      <th>Move</th>
-                      <th>Games</th>
-                      <th>Share</th>
-                      <th title={`${player.username}'s score after this move`}>Their score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {treeHere.map((m) => (
-                      <tr key={m.san}>
-                        <td>{m.san}</td>
-                        <td>{m.stats.count}</td>
-                        <td>
-                          <span className="bar" style={{ width: pct(m.stats.count / treeGames) }} />
-                          {pct(m.stats.count / treeGames)}
-                        </td>
-                        <td>{scoreText(m.stats.wins, m.stats.draws, m.stats.losses)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="muted">
-                  {player.username} never reached this position in the loaded games
-                  {turn === phantomColor ? ', so Maia plays for them here.' : '.'}
-                </p>
-              )}
-            </section>
-
-            <section className="card">
-              <h2>Move list</h2>
-              <MoveList plies={plies} />
-            </section>
-
-            <details className="card">
-              <summary>Settings</summary>
-              <label className="row">
-                <span>Phantom's rating for Maia</span>
-                <input
-                  type="number"
-                  min={MAIA_MIN_RATING}
-                  max={MAIA_MAX_RATING}
-                  step={50}
-                  value={phantomRating}
-                  onChange={(e) => setPhantomRating(clampRating(Number(e.target.value) || 1500))}
-                />
-              </label>
-              <label className="row">
-                <span>Your rating (Maia's opponent)</span>
-                <input
-                  type="number"
-                  min={MAIA_MIN_RATING}
-                  max={MAIA_MAX_RATING}
-                  step={50}
-                  value={userRating}
-                  onChange={(e) => setUserRating(clampRating(Number(e.target.value) || 1500))}
-                />
-              </label>
-              <label className="row">
-                <span>Use their games where they reached the position at least</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={settings.minGames}
-                  onChange={(e) => setSettings((s) => ({ ...s, minGames: Math.max(1, Number(e.target.value) || 1) }))}
-                />
-                <span>times</span>
-              </label>
-              <label className="row check">
-                <input
-                  type="checkbox"
-                  checked={settings.maiaTopMove}
-                  onChange={(e) => setSettings((s) => ({ ...s, maiaTopMove: e.target.checked }))}
-                />
-                Maia always plays its most likely move (otherwise it samples like a human)
-              </label>
-              <label className="row check">
-                <input type="checkbox" checked={showArrows} onChange={(e) => setShowArrows(e.target.checked)} />
-                Show arrows for moves from their games
-              </label>
-              <p className="muted small">
-                Maia ratings are Lichess-calibrated, {MAIA_MIN_RATING}–{MAIA_MAX_RATING}. The default is their current
-                chess.com rating in the time control they play most.
-              </p>
-            </details>
-          </div>
-        </main>
+      {screen === 'home' && (
+        <footer className="footer muted small">
+          Opening trees adapted from <a href="https://github.com/openingtree/openingtree">OpeningTree</a>; human-like
+          moves from <a href="https://github.com/CSSLab/maia-platform-frontend">CSSLab's Maia</a>; engine{' '}
+          <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>. GPL-3.0.{' '}
+          <a href="https://github.com/naviji/phantom-prep">Source</a>. Not affiliated with chess.com or Lichess.
+        </footer>
       )}
-
-      <footer className="muted small">
-        Opening trees adapted from{' '}
-        <a href="https://github.com/openingtree/openingtree">OpeningTree</a>; human-like moves from{' '}
-        <a href="https://github.com/CSSLab/maia-platform-frontend">CSSLab's Maia</a>. GPL-3.0.
-      </footer>
+      {toastText && <div className="toast" role="status">{toastText}</div>}
     </div>
   )
 }
-
-function MaiaBadge({ status }: { status: MaiaStatus }) {
-  if (status.state === 'idle' || status.state === 'ready') return null
-  if (status.state === 'error') return <p className="error">Maia failed to load: {status.message}</p>
-  const p = status.total ? status.loaded / status.total : 0
-  return (
-    <p className="status" role="status">
-      Loading Maia{status.total ? ` (${Math.round(p * 100)}% of ${Math.round(status.total / 1e6)} MB)` : '…'}. Only the
-      first visit downloads it.
-    </p>
-  )
-}
-
-function DecisionView({ ply, rating }: { ply: Ply; rating: number }) {
-  const d = ply.decision!
-  if (d.source === 'tree') {
-    const chosen = d.candidates.find((c) => c.uci === d.uci)!
-    return (
-      <div className="decision" data-source="tree">
-        <span className="pill tree">from their games</span> played <strong>{ply.san}</strong>, which they chose in{' '}
-        {chosen.stats!.count} of {d.games} games here ({pct(chosen.p)}).
-      </div>
-    )
-  }
-  return (
-    <div className="decision" data-source="maia">
-      <span className="pill maia">Maia {rating}</span> played <strong>{ply.san}</strong>, giving it{' '}
-      {pct(d.candidates.find((c) => c.uci === d.uci)?.p ?? 0)}.{' '}
-      {d.reason === 'unseen'
-        ? 'They never reached this position.'
-        : `They reached this position only ${d.games === 1 ? 'once' : `${d.games} times`}.`}
-    </div>
-  )
-}
-
-function MoveList({ plies }: { plies: Ply[] }) {
-  if (!plies.length) return <p className="muted">No moves yet.</p>
-  const rows: Ply[][] = []
-  for (let i = 0; i < plies.length; i += 2) rows.push(plies.slice(i, i + 2))
-  return (
-    <ol className="movelist">
-      {rows.map((r, i) => (
-        <li key={i}>
-          {r.map((p, j) => (
-            <span
-              key={j}
-              className={`mv ${p.by === 'phantom' ? p.decision?.source : 'you'}`}
-              title={p.by === 'phantom' ? (p.decision?.source === 'tree' ? 'from their games' : 'Maia') : 'you'}
-            >
-              {p.san}
-            </span>
-          ))}
-        </li>
-      ))}
-    </ol>
-  )
-}
-

@@ -1,38 +1,42 @@
 /**
- * Loads a chess.com player's games from the public API and builds their
- * opening trees (one per colour).
+ * chess.com: games, profile and ratings from the public API.
  *
  * Follows OpeningTree's src/app/iterator/ChessComIterator.js (GPL-3.0):
  * read the list of monthly archives, fetch the wanted months one at a time
- * (chess.com answers parallel requests with 429), keep standard-chess games
- * the player took part in that pass the filters, and replay their PGNs.
+ * (chess.com answers parallel requests with 429), and keep standard-chess
+ * games. Each month is cached: past months never change, so they are
+ * fetched once; the current month is refreshed after ten minutes.
  */
-import { OpeningTree, pgnToSans, type Color, type GameRecord, type Outcome } from './openingTree'
+import { pgnToSans } from './openingTree'
+import { cacheGet, cacheSet } from '../lib/cache'
+import type { LoadOptions, Profile, RatingStats, RawGame, TimeClass } from './games'
 
-export type TimeClass = 'bullet' | 'blitz' | 'rapid' | 'daily'
-export const TIME_CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily']
+const API = 'https://api.chess.com/pub/player'
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
+const DRAW_RESULTS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'])
+const CURRENT_MONTH_TTL = 10 * 60 * 1000
 
-export interface LoadFilters {
-  timeClasses: TimeClass[]
-  /** Only months this recent; 0 means every archive. */
-  months: number
-  ratedOnly: boolean
-}
+export class LoadError extends Error {}
 
-export interface ChessComPlayer {
-  username: string
-  white: OpeningTree
-  black: OpeningTree
-  /** Games kept, newest first. */
-  games: GameRecord[]
-  /** The player's most recent rating per time class in the kept games. */
-  ratings: Partial<Record<TimeClass, number>>
-}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export interface LoadProgress {
-  archivesDone: number
-  archivesTotal: number
-  games: number
+export async function getJson(url: string, signal: AbortSignal | undefined, site = 'chess.com'): Promise<unknown> {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(url, { signal })
+    } catch (e) {
+      if (signal?.aborted) throw e
+      throw new LoadError(`Could not reach ${site}. Check your connection, or an extension may be blocking it.`)
+    }
+    if (res.status === 429 && attempt < 4) {
+      await sleep(1000 * 2 ** attempt)
+      continue
+    }
+    if (res.status === 404) throw new LoadError(`No ${site} player has that username.`)
+    if (!res.ok) throw new LoadError(`${site} answered ${res.status}. Try again in a minute.`)
+    return res.json()
+  }
 }
 
 interface ChessComSide {
@@ -40,7 +44,7 @@ interface ChessComSide {
   rating?: number
   result: string
 }
-interface ChessComGame {
+export interface ChessComGame {
   url?: string
   pgn?: string
   end_time: number
@@ -52,41 +56,31 @@ interface ChessComGame {
   black: ChessComSide
 }
 
-const API = 'https://api.chess.com/pub/player'
-const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -'
-const DRAW_RESULTS = new Set([
-  'agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient',
-])
-
-export class LoadError extends Error {}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  for (let attempt = 0; ; attempt++) {
-    let res: Response
-    try {
-      res = await fetch(url, { signal })
-    } catch (e) {
-      if (signal?.aborted) throw e
-      throw new LoadError('Could not reach chess.com. It may be down, or an extension may be blocking it.')
-    }
-    if (res.status === 429 && attempt < 4) {
-      await sleep(1000 * 2 ** attempt)
-      continue
-    }
-    if (res.status === 404) throw new LoadError('No chess.com player has that username.')
-    if (!res.ok) throw new LoadError(`chess.com answered ${res.status}.`)
-    return res.json()
+/** One archive game in our form, or null for variants and set-up positions. */
+export function toRawGame(g: ChessComGame): RawGame | null {
+  if (g.rules !== 'chess' || !g.pgn) return null
+  if (g.initial_setup && !g.initial_setup.startsWith(START)) return null
+  const tc = g.time_class as TimeClass
+  if (!['bullet', 'blitz', 'rapid', 'daily'].includes(tc)) return null
+  const w = g.white.result
+  const b = g.black.result
+  const result = w === 'win' ? '1-0' : b === 'win' ? '0-1' : DRAW_RESULTS.has(w) ? '1/2-1/2' : null
+  if (!result) return null
+  return {
+    white: g.white.username,
+    black: g.black.username,
+    whiteRating: g.white.rating,
+    blackRating: g.black.rating,
+    result,
+    sans: pgnToSans(g.pgn),
+    endTime: g.end_time,
+    timeClass: tc,
+    rated: g.rated,
+    url: g.url,
   }
 }
 
-function outcomeFor(side: ChessComSide): Outcome {
-  if (side.result === 'win') return 'win'
-  return DRAW_RESULTS.has(side.result) ? 'draw' : 'loss'
-}
-
-/** Which months to fetch: archive URLs end in /YYYY/MM. */
+/** Which months to fetch: archive URLs end in /YYYY/MM. Newest first. */
 export function selectArchives(archives: string[], months: number, now = new Date()): string[] {
   if (!months) return [...archives].reverse()
   const cutoff = now.getUTCFullYear() * 12 + now.getUTCMonth() - (months - 1)
@@ -98,87 +92,100 @@ export function selectArchives(archives: string[], months: number, now = new Dat
     .reverse()
 }
 
-/** Converts one archive game to a record for `username`, or null to skip it. */
-export function toRecord(game: ChessComGame, username: string, filters: LoadFilters): GameRecord | null {
-  if (game.rules !== 'chess' || !game.pgn) return null
-  if (game.initial_setup && !game.initial_setup.startsWith(START)) return null
-  if (filters.ratedOnly && !game.rated) return null
-  if (!filters.timeClasses.includes(game.time_class as TimeClass)) return null
-  const name = username.toLowerCase()
-  const color: Color | null =
-    game.white.username.toLowerCase() === name ? 'white'
-      : game.black.username.toLowerCase() === name ? 'black' : null
-  if (!color) return null
-  const me = game[color]
-  const them = game[color === 'white' ? 'black' : 'white']
-  const sans = pgnToSans(game.pgn)
-  if (sans.length < 2) return null
-  return {
-    playerColor: color,
-    sans,
-    outcome: outcomeFor(me),
-    endTime: game.end_time,
-    playerRating: me.rating,
-    opponentRating: them.rating,
-    url: game.url,
-    timeClass: game.time_class,
-  }
+function isCurrentMonth(url: string, now = new Date()) {
+  const [y, m] = url.split('/').slice(-2).map(Number)
+  return y === now.getUTCFullYear() && m === now.getUTCMonth() + 1
 }
 
-export async function loadChessComPlayer(
-  rawUsername: string,
-  filters: LoadFilters,
-  onProgress: (p: LoadProgress) => void,
-  signal?: AbortSignal,
-): Promise<ChessComPlayer> {
-  const username = rawUsername.trim().toLowerCase()
-  if (!/^[a-z0-9_-]{3,25}$/.test(username)) {
-    throw new LoadError('That is not a valid chess.com username.')
-  }
-  const { archives } = (await getJson(`${API}/${username}/games/archives`, signal)) as { archives: string[] }
-  const wanted = selectArchives(archives ?? [], filters.months)
-  const player: ChessComPlayer = {
-    username,
-    white: new OpeningTree('white'),
-    black: new OpeningTree('black'),
-    games: [],
-    ratings: {},
-  }
-  const progress = { archivesDone: 0, archivesTotal: wanted.length, games: 0 }
-  onProgress(progress)
+export interface GamesProgress {
+  done: number
+  /** 0 while unknown. */
+  total: number
+  games: number
+  cached: number
+}
 
+export async function fetchChessComGames(
+  username: string,
+  options: LoadOptions,
+  onProgress: (p: GamesProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ games: RawGame[]; fromCache: number; fetched: number }> {
+  const { archives } = (await getJson(`${API}/${username}/games/archives`, signal)) as { archives?: string[] }
+  const wanted = selectArchives(archives ?? [], options.months)
+  const games: RawGame[] = []
+  const p: GamesProgress = { done: 0, total: wanted.length, games: 0, cached: 0 }
+  onProgress({ ...p })
+  let fetched = 0
   for (const url of wanted) {
-    const { games } = (await getJson(url, signal)) as { games: ChessComGame[] }
-    // newest first, so the first rating seen per time class is the current one
-    const sorted = [...(games ?? [])].sort((a, b) => b.end_time - a.end_time)
-    for (const g of sorted) {
-      const rec = toRecord(g, username, filters)
-      if (!rec) continue
-      if (!(rec.playerColor === 'white' ? player.white : player.black).addGame(rec)) continue
-      player.games.push(rec)
-      const tc = g.time_class as TimeClass
-      if (player.ratings[tc] === undefined && rec.playerRating) player.ratings[tc] = rec.playerRating
+    const key = `cc:${url.toLowerCase()}`
+    const hit = await cacheGet<RawGame[]>(key)
+    let month: RawGame[]
+    if (hit && !(isCurrentMonth(url) && Date.now() - hit.at > CURRENT_MONTH_TTL)) {
+      month = hit.value
+      p.cached++
+    } else {
+      const body = (await getJson(url, signal)) as { games?: ChessComGame[] }
+      month = (body.games ?? []).map(toRawGame).filter((g): g is RawGame => g !== null)
+      await cacheSet(key, month)
+      fetched++
     }
-    progress.archivesDone++
-    progress.games = player.games.length
-    onProgress({ ...progress })
-    // let the page paint between months
+    games.push(...month)
+    p.done++
+    p.games += month.filter((g) => g.timeClass === options.timeClass).length
+    onProgress({ ...p })
     await sleep(0)
   }
-  if (!player.games.length) {
-    throw new LoadError('No games matched those filters. Try another time control or a longer period.')
-  }
-  return player
+  return { games, fromCache: p.cached, fetched }
 }
 
-/** The rating to give Maia: the player's current rating in their most played time class. */
-export function representativeRating(player: ChessComPlayer): number | undefined {
-  const played = new Map<string, number>()
-  for (const g of player.games) if (g.timeClass) played.set(g.timeClass, (played.get(g.timeClass) ?? 0) + 1)
-  const ranked = [...played.entries()].sort((a, b) => b[1] - a[1])
-  for (const [tc] of ranked) {
-    const r = player.ratings[tc as TimeClass]
-    if (r) return r
+interface ChessComStatsEntry {
+  last?: { rating?: number }
+  best?: { rating?: number }
+  record?: { win?: number; loss?: number; draw?: number }
+}
+
+export async function fetchChessComProfile(username: string, signal?: AbortSignal): Promise<Profile> {
+  const key = `ccp:${username}`
+  const hit = await cacheGet<Profile>(key)
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.value
+  // the profile also tells us the account exists; stats are optional
+  const p = (await getJson(`${API}/${username}`, signal)) as {
+    avatar?: string; title?: string; url?: string; name?: string; country?: string
+    joined?: number; followers?: number; is_streamer?: boolean
   }
-  return undefined
+  let stats: Record<string, ChessComStatsEntry> = {}
+  try {
+    stats = (await getJson(`${API}/${username}/stats`, signal)) as Record<string, ChessComStatsEntry>
+  } catch (e) {
+    if (signal?.aborted) throw e
+  }
+  const fromUrl = p.url?.split('/').pop()
+  const profile: Profile = {
+    displayName: fromUrl && fromUrl.toLowerCase() === username ? fromUrl : username,
+    avatar: p.avatar,
+    title: p.title,
+    country: p.country?.split('/').pop(),
+    name: p.name,
+    url: p.url,
+    joined: p.joined,
+    followers: p.followers,
+    streamer: p.is_streamer,
+    stats: {},
+  }
+  for (const tc of ['bullet', 'blitz', 'rapid', 'daily'] as TimeClass[]) {
+    const s = stats[`chess_${tc}`]
+    if (!s) continue
+    const r: RatingStats = {
+      rating: s.last?.rating,
+      best: s.best?.rating,
+      win: s.record?.win,
+      loss: s.record?.loss,
+      draw: s.record?.draw,
+    }
+    r.games = (r.win ?? 0) + (r.loss ?? 0) + (r.draw ?? 0)
+    profile.stats[tc] = r
+  }
+  await cacheSet(key, profile)
+  return profile
 }
