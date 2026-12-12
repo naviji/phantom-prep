@@ -49,7 +49,7 @@ function gameOverText(chess: Chess, phantomColor: Color, username: string) {
 export default function App() {
   const [username, setUsername] = useState('')
   const [filters, setFilters] = useState<LoadFilters>({
-    timeClasses: ['blitz', 'rapid'],
+    timeClasses: ['rapid'],
     months: 12,
     ratedOnly: true,
   })
@@ -212,29 +212,22 @@ export default function App() {
             required
           />
         </label>
-        <fieldset>
-          <legend>Time controls</legend>
-          {TIME_CLASSES.map((tc) => (
-            <label key={tc} className="check">
-              <input
-                type="checkbox"
-                checked={filters.timeClasses.includes(tc)}
-                onChange={(e) =>
-                  setFilters((f) => ({
-                    ...f,
-                    timeClasses: e.target.checked
-                      ? [...f.timeClasses, tc]
-                      : f.timeClasses.filter((x: TimeClass) => x !== tc),
-                  }))
-                }
-              />
-              {tc}
-            </label>
-          ))}
-        </fieldset>
+        <label>
+          Time control you'll face
+          <select
+            value={filters.timeClasses[0]}
+            onChange={(e) => setFilters((f) => ({ ...f, timeClasses: [e.target.value as TimeClass] }))}
+          >
+            {TIME_CLASSES.map((tc) => (
+              <option key={tc} value={tc}>
+                {tc}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Games from
-          <select value={filters.months} onChange={(e) => setFilters((f) => ({ ...f, months: Number(e.target.value) }))}>
+          <select aria-label="Games from" value={filters.months} onChange={(e) => setFilters((f) => ({ ...f, months: Number(e.target.value) }))}>
             <option value={3}>last 3 months</option>
             <option value={6}>last 6 months</option>
             <option value={12}>last 12 months</option>

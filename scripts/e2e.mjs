@@ -30,7 +30,8 @@ try {
 
   await page.goto('http://localhost:4317/')
   await page.getByPlaceholder('e.g. hikaru').fill('PhantomTester')
-  await page.locator('select').selectOption('0')
+  await page.getByLabel("Time control you'll face").selectOption('blitz')
+  await page.getByLabel('Games from').selectOption('0')
   await page.getByRole('button', { name: 'Load games' }).click()
   await page.getByText('6 games as White, 3 as Black').waitFor()
 

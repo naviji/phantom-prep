@@ -14,7 +14,7 @@ Everything runs in the browser, so the site can be hosted as static files.
 | Part | Source |
 |---|---|
 | `src/tree/openingTree.ts` | Port of [OpeningTree](https://github.com/openingtree/openingtree)'s `OpeningGraph` and `PGNReader` replay: positions keyed by simplified FEN (so transpositions merge), move counts and results per position. |
-| `src/tree/chessCom.ts` | Port of OpeningTree's `ChessComIterator`: reads the player's monthly archives from the chess.com public API one month at a time, keeps standard-chess games that pass the filters (time control, rated, period), and builds one tree per colour. |
+| `src/tree/chessCom.ts` | Port of OpeningTree's `ChessComIterator`: reads the player's monthly archives from the chess.com public API one month at a time, keeps standard-chess games that pass the filters (the one time control you'll face, rapid by default; rated; the last 12 months by default), and builds one tree per colour. |
 | `src/bot/phantom.ts` | Chooses the phantom's move: sampled from the tree, or from Maia when the history is too thin. |
 | `src/maia/` | Runs Maia-3 with onnxruntime-web in a Web Worker. Input encoding is adapted from CSSLab's maia-platform-frontend. The model (46 MB) downloads once and is kept in the browser's Cache Storage. |
 
@@ -22,7 +22,7 @@ Everything runs in the browser, so the site can be hosted as static files.
 
 The app uses **Maia-3** (`maia3_simplified.onnx` from CSSLab's maia-platform-frontend, pinned to a commit). Unlike the original Maia-1 nets, which come at fixed 1100–1900 levels, Maia-3 takes the player's rating and the opponent's rating as continuous inputs between 600 and 2600. The phantom therefore plays at their actual rating, not the nearest 100.
 
-- The default rating is the player's current chess.com rating in the time control they play most. You can change it in Settings.
+- The default rating is the player's current chess.com rating in the chosen time control. You can change it in Settings.
 - Maia was trained on Lichess games, where ratings run higher than on chess.com. Raise the number if the phantom seems too weak.
 - By default the phantom samples from Maia's move probabilities, ignoring moves below 5%, so it varies like a human. A setting makes it always play Maia's top move instead.
 

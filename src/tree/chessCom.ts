@@ -166,7 +166,7 @@ export async function loadChessComPlayer(
     await sleep(0)
   }
   if (!player.games.length) {
-    throw new LoadError('No games matched those filters. Try more time controls or a longer period.')
+    throw new LoadError('No games matched those filters. Try another time control or a longer period.')
   }
   return player
 }
