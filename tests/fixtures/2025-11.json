@@ -1,0 +1,23 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/1760000000",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"old\"]\n[Result \"1-0\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Bc5 {[%clk 0:04:45]} 4. c3 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. d3 {[%clk 0:04:58]} 5... d6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1760000000,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1500,
+    "result": "win"
+   },
+   "black": {
+    "username": "old",
+    "rating": 1500,
+    "result": "resigned"
+   }
+  }
+ ]
+}

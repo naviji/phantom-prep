@@ -1,0 +1,232 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/1764500100",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"opp0\"]\n[Result \"1-0\"]\n[WhiteElo \"1612\"]\n[BlackElo \"1580\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Bc5 {[%clk 0:04:45]} 4. c3 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. d3 {[%clk 0:04:58]} 5... d6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1764500100,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1612,
+    "result": "win"
+   },
+   "black": {
+    "username": "opp0",
+    "rating": 1580,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500200",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"opp1\"]\n[Result \"1-0\"]\n[WhiteElo \"1612\"]\n[BlackElo \"1580\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Bc5 {[%clk 0:04:45]} 4. c3 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. d3 {[%clk 0:04:58]} 5... d6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1764500200,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1612,
+    "result": "win"
+   },
+   "black": {
+    "username": "opp1",
+    "rating": 1580,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500300",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"opp2\"]\n[Result \"1-0\"]\n[WhiteElo \"1612\"]\n[BlackElo \"1580\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Bc5 {[%clk 0:04:45]} 4. c3 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. d3 {[%clk 0:04:58]} 5... d6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1764500300,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1612,
+    "result": "win"
+   },
+   "black": {
+    "username": "opp2",
+    "rating": 1580,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500400",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"oppx\"]\n[Result \"1/2-1/2\"]\n[WhiteElo \"1610\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Nf6 {[%clk 0:04:45]} 4. d3 {[%clk 0:04:56]} 4... Be7 {[%clk 0:04:47]} 5. O-O {[%clk 0:04:58]} 5... O-O {[%clk 0:04:49]} 1/2-1/2\n",
+   "end_time": 1764500400,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1610,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "oppx",
+    "rating": 1500,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500500",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"oppy\"]\n[Result \"0-1\"]\n[WhiteElo \"1605\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. d4 {[%clk 0:04:50]} 1... d5 {[%clk 0:04:41]} 2. Bf4 {[%clk 0:04:52]} 2... Nf6 {[%clk 0:04:43]} 3. e3 {[%clk 0:04:54]} 3... e6 {[%clk 0:04:45]} 4. Nf3 {[%clk 0:04:56]} 4... c5 {[%clk 0:04:47]} 5. c3 {[%clk 0:04:58]} 5... Nc6 {[%clk 0:04:49]} 0-1\n",
+   "end_time": 1764500500,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1605,
+    "result": "checkmated"
+   },
+   "black": {
+    "username": "oppy",
+    "rating": 1500,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500600",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"oppz\"]\n[Black \"PhantomTester\"]\n[Result \"0-1\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1615\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... c5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... d6 {[%clk 0:04:43]} 3. d4 {[%clk 0:04:54]} 3... cxd4 {[%clk 0:04:45]} 4. Nxd4 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. Nc3 {[%clk 0:04:58]} 5... a6 {[%clk 0:04:49]} 0-1\n",
+   "end_time": 1764500600,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "oppz",
+    "rating": 1500,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "PhantomTester",
+    "rating": 1615,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500700",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"oppw\"]\n[Black \"PhantomTester\"]\n[Result \"1-0\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1600\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... c5 {[%clk 0:04:41]} 2. c3 {[%clk 0:04:52]} 2... d5 {[%clk 0:04:43]} 3. exd5 {[%clk 0:04:54]} 3... Qxd5 {[%clk 0:04:45]} 4. d4 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. Nf3 {[%clk 0:04:58]} 5... e6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1764500700,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "oppw",
+    "rating": 1500,
+    "result": "win"
+   },
+   "black": {
+    "username": "PhantomTester",
+    "rating": 1600,
+    "result": "timeout"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500800",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"oppv\"]\n[Black \"PhantomTester\"]\n[Result \"1/2-1/2\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1598\"]\n[TimeControl \"300\"]\n\n1. d4 {[%clk 0:04:50]} 1... d5 {[%clk 0:04:41]} 2. c4 {[%clk 0:04:52]} 2... c6 {[%clk 0:04:43]} 3. Nf3 {[%clk 0:04:54]} 3... Nf6 {[%clk 0:04:45]} 4. Nc3 {[%clk 0:04:56]} 4... dxc4 {[%clk 0:04:47]} 5. a4 {[%clk 0:04:58]} 5... Bf5 {[%clk 0:04:49]} 1/2-1/2\n",
+   "end_time": 1764500800,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "oppv",
+    "rating": 1500,
+    "result": "repetition"
+   },
+   "black": {
+    "username": "PhantomTester",
+    "rating": 1598,
+    "result": "repetition"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764500900",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"o\"]\n[Result \"1-0\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. d4 {[%clk 0:04:50]} 1... d5 {[%clk 0:04:41]} 1-0\n",
+   "end_time": 1764500900,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess960",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1500,
+    "result": "win"
+   },
+   "black": {
+    "username": "o",
+    "rating": 1500,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764501000",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"o\"]\n[Result \"1-0\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. g4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. f3 {[%clk 0:04:52]} 2... Qh4 {[%clk 0:04:43]} 1-0\n",
+   "end_time": 1764501000,
+   "rated": false,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1500,
+    "result": "win"
+   },
+   "black": {
+    "username": "o",
+    "rating": 1500,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764501100",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"PhantomTester\"]\n[Black \"o\"]\n[Result \"1-0\"]\n[WhiteElo \"1400\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. b4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 1-0\n",
+   "end_time": 1764501100,
+   "rated": true,
+   "time_class": "bullet",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "PhantomTester",
+    "rating": 1400,
+    "result": "win"
+   },
+   "black": {
+    "username": "o",
+    "rating": 1500,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1764501200",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[White \"a\"]\n[Black \"b\"]\n[Result \"1-0\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:50]} 1... e5 {[%clk 0:04:41]} 2. Nf3 {[%clk 0:04:52]} 2... Nc6 {[%clk 0:04:43]} 3. Bc4 {[%clk 0:04:54]} 3... Bc5 {[%clk 0:04:45]} 4. c3 {[%clk 0:04:56]} 4... Nf6 {[%clk 0:04:47]} 5. d3 {[%clk 0:04:58]} 5... d6 {[%clk 0:04:49]} 1-0\n",
+   "end_time": 1764501200,
+   "rated": true,
+   "time_class": "blitz",
+   "rules": "chess",
+   "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "white": {
+    "username": "a",
+    "rating": 1500,
+    "result": "win"
+   },
+   "black": {
+    "username": "b",
+    "rating": 1500,
+    "result": "resigned"
+   }
+  }
+ ]
+}
