@@ -84,12 +84,14 @@ function sourceClass(p: Ply) {
   if (p.by === 'human') return 'you'
   if (p.decision?.source === 'tree') return 'tree'
   if (p.decision?.source === 'maia') return 'maia'
+  if (p.decision?.source === 'manual') return 'you'
   return 'sf'
 }
 function sourceTitle(p: Ply) {
   if (p.by === 'human') return 'Your move'
   if (p.decision?.source === 'tree') return `${p.name}: from their games`
   if (p.decision?.source === 'maia') return `${p.name}: Maia (out of their book)`
+  if (p.decision?.source === 'manual') return `${p.name}: move chosen by you`
   return 'Stockfish'
 }
 
@@ -156,6 +158,13 @@ export function DecisionNote({ ply }: { ply?: Ply }) {
       </div>
     )
   }
+  if (d.source === 'manual') {
+    return (
+      <div className="note">
+        You chose <strong>{ply.san}</strong> for {ply.name}.
+      </div>
+    )
+  }
   if (d.source === 'tree') {
     const c = d.candidates.find((x) => x.uci === d.uci)
     return (
@@ -176,7 +185,7 @@ export function DecisionNote({ ply }: { ply?: Ply }) {
 
 // ---------- their book here ----------
 
-export function BookPanel({ tree, fen, name, toMove }: { tree?: OpeningTree; fen: string; name?: string; toMove: boolean }) {
+export function BookPanel({ tree, fen, name, toMove, onPick }: { tree?: OpeningTree; fen: string; name?: string; toMove: boolean; onPick?: (uci: string) => void }) {
   if (!tree || !name) return <p className="muted pad">Book stats appear when a phantom is playing.</p>
   const moves = tree.movesAt(fen)
   const total = moves.reduce((s, m) => s + m.stats.count, 0)
@@ -194,7 +203,7 @@ export function BookPanel({ tree, fen, name, toMove }: { tree?: OpeningTree; fen
             const w = playerWhite ? wins : losses
             const b = playerWhite ? losses : wins
             return (
-              <div key={m.san} className="ex-row">
+              <div key={m.san} className={`ex-row${onPick ? ' pickable' : ''}`} onClick={onPick && (() => onPick(m.uci))} title={onPick ? `Play ${m.san} for ${name}` : undefined}>
                 <span className="ex-move">{m.san}</span>
                 <span className="ex-games">{count}</span>
                 <span className="ex-pct">{pct(count / total)}</span>

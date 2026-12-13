@@ -12,7 +12,11 @@ import { endComment, greeting, moveComment, type ChatLine } from './chat'
 
 export const START_FEN = new Chess().fen()
 
-export type MoveSource = Decision | { source: 'stockfish'; uci: string; cp?: number; mate?: number }
+export type MoveSource =
+  | Decision
+  | { source: 'stockfish'; uci: string; cp?: number; mate?: number }
+  /** Chosen by the user on behalf of a phantom or engine while the game was paused. */
+  | { source: 'manual'; uci: string }
 
 export interface Ply {
   san: string
@@ -85,6 +89,10 @@ export function useGame(o: Options) {
   const [error, setError] = useState<string | null>(null)
   const [ended, setEnded] = useState<GameResult | null>(null)
   const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(false)
+  useEffect(() => {
+    pausedRef.current = paused
+  }, [paused])
   const [chat, setChat] = useState<ChatLine[]>([])
   const [clocks, setClocksState] = useState<ClockState | null>(null)
   // the ref is the source of truth so a move can read and update it at once
@@ -191,7 +199,7 @@ export function useGame(o: Options) {
         const inc = (live.current.clock?.increment ?? 0) * 1000
         // the clocks start once both sides have moved, as on Lichess
         const started = cs.since !== null || mover === 'black'
-        setClocks({ ...cs, [mover]: cs[mover] - spent + (cs.since !== null ? inc : 0), since: started ? t : null })
+        setClocks({ ...cs, [mover]: cs[mover] - spent + (cs.since !== null ? inc : 0), since: started && !pausedRef.current ? t : null })
       }
       setNow(t)
       setPlies((ps) => [...ps, { ...ply, spentMs }])
@@ -252,9 +260,9 @@ export function useGame(o: Options) {
           !!m.captured,
           { check: c.inCheck(), castle: m.isKingsideCastle() || m.isQueensideCastle(), promo: !!m.promotion },
         )
-        if (decision.source !== 'stockfish') {
+        if (decision.source === 'tree' || decision.source === 'maia') {
           const previous = [...plies].reverse().find((p) => p.color === mover && p.decision)?.decision
-          say(mover, moveComment(decision, m.san, previous?.source === 'stockfish' ? undefined : previous))
+          say(mover, moveComment(decision, m.san, previous?.source === 'tree' || previous?.source === 'maia' ? previous : undefined))
         }
       })
       .catch((err) => {
@@ -285,12 +293,34 @@ export function useGame(o: Options) {
   /** Plays the human's move. Returns false if it is illegal. */
   const userMove = useCallback(
     (from: string, to: string, promotion?: string): boolean => {
-      if (result || live.current.seats[turn].kind !== 'human') return false
+      if (result || paused || live.current.seats[turn].kind !== 'human') return false
       const c = new Chess(fen)
       try {
         const m = c.move({ from, to, promotion })
         push(
           { san: m.san, uci: from + to + (m.promotion ?? ''), fen: c.fen(), color: turn, by: 'human', name: 'You' },
+          !!m.captured,
+          { check: c.inCheck(), castle: m.isKingsideCastle() || m.isQueensideCastle(), promo: !!m.promotion },
+        )
+        return true
+      } catch {
+        playSound('illegal')
+        return false
+      }
+    },
+    [fen, push, result, turn, paused],
+  )
+
+  /** While paused, plays `uci` for whoever is not human on the move: the user decides the phantom's (or engine's) move. */
+  const forceMove = useCallback(
+    (uci: string): boolean => {
+      const s = live.current.seats[turn]
+      if (result || !pausedRef.current || s.kind === 'human') return false
+      const c = new Chess(fen)
+      try {
+        const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+        push(
+          { san: m.san, uci: uci.slice(0, 4) + (m.promotion ?? ''), fen: c.fen(), color: turn, by: s.kind, name: s.kind === 'stockfish' ? 'Stockfish' : s.player.profile.displayName, decision: { source: 'manual', uci } },
           !!m.captured,
           { check: c.inCheck(), castle: m.isKingsideCastle() || m.isQueensideCastle(), promo: !!m.promotion },
         )
@@ -346,6 +376,7 @@ export function useGame(o: Options) {
     shownFen: shown >= 0 ? plies[shown].fen : START_FEN,
     go,
     userMove,
+    forceMove,
     takeBack,
     resign: () => humanColor && setEnded({ winner: opposite(humanColor), reason: 'by resignation' }),
     canTakeBack: plies.some((p) => p.by === 'human') && !(result && result.reason === 'on time'),

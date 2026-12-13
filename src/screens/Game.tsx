@@ -165,10 +165,12 @@ export function GameScreen(p: GameProps) {
       setPromo({ from, to })
       return
     }
-    if (!game.userMove(from, to)) setBoardVersion((v) => v + 1)
+    if (!(choosing ? game.forceMove(from + to) : game.userMove(from, to))) setBoardVersion((v) => v + 1)
   }
 
-  const humanToMove = !game.result && !game.reviewing && seats[game.turn].kind === 'human'
+  const humanToMove = !game.result && !game.reviewing && !game.paused && seats[game.turn].kind === 'human'
+  // while paused, the user decides the move of whoever is not human on the move
+  const choosing = !game.result && !game.reviewing && game.paused && seats[game.turn].kind !== 'human'
   const lastPly = game.shown >= 0 ? game.plies[game.shown] : undefined
   const lastPhantom = [...game.plies].reverse().find((x) => x.by !== 'human' && x.decision)
 
@@ -209,7 +211,7 @@ export function GameScreen(p: GameProps) {
     b: () => setTab('book'),
     t: () => game.canTakeBack && game.takeBack(),
     n: () => p.onRematch(),
-    ' ': () => !game.hasHuman && game.setPaused(!game.paused),
+    ' ': () => game.setPaused(!game.paused),
     s: () => setSwap(bottom),
     c: () => void copyPgn(),
     l: () => window.open(lichessUrl, '_blank', 'noopener'),
@@ -277,8 +279,12 @@ export function GameScreen(p: GameProps) {
           {seatName(seats[game.thinking])} is thinking
           {p.maiaStatus.state === 'loading' && seats[game.thinking].kind === 'phantom' ? ', waiting for Maia to download' : ''}…
         </span>
+      ) : choosing ? (
+        <span>Paused. Move a piece, or pick from their book, to choose {seatName(seats[game.turn])}'s move.</span>
+      ) : game.paused ? (
+        <span>Paused.</span>
       ) : watching ? (
-        <span>{game.paused ? 'Paused.' : 'Watching.'}</span>
+        <span>Watching.</span>
       ) : humanToMove ? (
         <span>Your move.</span>
       ) : null}
@@ -287,11 +293,8 @@ export function GameScreen(p: GameProps) {
 
   const actions = (
     <div className="actions">
-      {watching ? (
-        <button className="btn-secondary" onClick={() => game.setPaused(!game.paused)}>{game.paused ? '▶ Resume' : '❚❚ Pause'}</button>
-      ) : (
-        <button className="btn-secondary" onClick={game.takeBack} disabled={!game.canTakeBack} title="Take back (t)"><Icons.undo size={18} /> Take back</button>
-      )}
+      <button className={`btn-secondary${game.paused ? ' on' : ''}`} onClick={() => game.setPaused(!game.paused)} title="Pause: choose any move for a phantom (space)" disabled={!!game.result}>{game.paused ? '▶ Resume' : '❚❚ Pause'}</button>
+      {!watching && <button className="btn-secondary" onClick={game.takeBack} disabled={!game.canTakeBack} title="Take back (t)"><Icons.undo size={18} /> Take back</button>}
       <button className="btn-secondary" onClick={flip} title="Flip board (f)" aria-label="Flip board"><Icons.flip size={18} /></button>
       <button
         className={`btn-secondary${p.speed === 'instant' ? ' on' : ''}`}
@@ -379,7 +382,7 @@ export function GameScreen(p: GameProps) {
         {chatLog}
       </>
     ) : tab === 'book' ? (
-      <BookPanel tree={bookTree} fen={game.shownFen} name={bookSeat ? seatName(bookSeat) : undefined} toMove={bookSeatColor === game.turn} />
+      <BookPanel tree={bookTree} fen={game.shownFen} name={bookSeat ? seatName(bookSeat) : undefined} toMove={bookSeatColor === game.turn} onPick={choosing && bookSeatColor === game.turn ? game.forceMove : undefined} />
     ) : (
       players
     )
@@ -394,7 +397,7 @@ export function GameScreen(p: GameProps) {
             <Board
               fen={game.shownFen}
               orientation={orientation}
-              movable={humanToMove ? game.turn : undefined}
+              movable={humanToMove || choosing ? game.turn : undefined}
               lastMove={lastPly ? [lastPly.uci.slice(0, 2), lastPly.uci.slice(2, 4)] : undefined}
               shapes={shapes}
               version={boardVersion}
@@ -406,7 +409,7 @@ export function GameScreen(p: GameProps) {
                 file={promo.to.charCodeAt(0) - 97}
                 orientation={orientation}
                 onPick={(piece) => {
-                  if (!game.userMove(promo.from, promo.to, piece)) setBoardVersion((v) => v + 1)
+                  if (!(choosing ? game.forceMove(promo.from + promo.to + piece) : game.userMove(promo.from, promo.to, piece))) setBoardVersion((v) => v + 1)
                   setPromo(null)
                 }}
                 onCancel={() => {

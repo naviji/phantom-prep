@@ -322,6 +322,8 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; background: v
 .book-head { padding: 10px 12px 6px; }
 .explorer { font-size: 0.9rem; }
 .ex-row { display: grid; grid-template-columns: 56px 44px 44px 1fr; align-items: center; gap: 6px; padding: 5px 12px; }
+.ex-row.pickable { cursor: pointer; }
+.ex-row.pickable:hover { background: rgba(255,255,255,0.1); }
 .ex-row:nth-child(even) { background: rgba(255,255,255,0.03); }
 .ex-move { font-weight: 700; }
 .ex-games, .ex-pct { color: var(--muted); font-size: 0.82rem; text-align: right; }

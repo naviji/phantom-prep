@@ -290,7 +290,7 @@ export const SHORTCUTS: [string, string][] = [
   ['b', 'Show their book'],
   ['t', 'Take back'],
   ['n', 'New game (rematch)'],
-  ['space', 'Pause or resume when watching'],
+  ['space', 'Pause or resume; while paused, choose any move for a phantom'],
   ['s', 'Swap who plays the side at the bottom'],
   ['c', 'Copy PGN'],
   ['l', 'Analyse on Lichess'],
