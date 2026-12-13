@@ -129,14 +129,17 @@ export function GameScreen(p: GameProps) {
   const analysis = useAnalysis(engineOn, game.shownFen, p.analysisEngine)
   const { bubbles, dismiss: dismissBubble } = useBubbles(game.chat)
 
-  // the game-over dialog opens once per result
+  // The game-over dialog opens once per result. game.result is a new object
+  // on every render, so key on what it says, not on the object: otherwise any
+  // re-render (a clock tick, a chat bubble) would reopen a dialog just closed.
+  const resultKey = game.result ? `${p.gameKey}|${game.plies.length}|${game.result.winner}|${game.result.reason}` : null
   useEffect(() => {
-    if (game.result) {
+    if (resultKey) {
       const t = setTimeout(() => setOverOpen(true), 600)
       return () => clearTimeout(t)
     }
     setOverOpen(false)
-  }, [game.result])
+  }, [resultKey])
   useEffect(() => setFlipped(false), [p.gameKey])
 
   const names = { white: seatName(seats.white), black: seatName(seats.black) }
