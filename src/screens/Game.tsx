@@ -169,8 +169,8 @@ export function GameScreen(p: GameProps) {
   }
 
   const humanToMove = !game.result && !game.reviewing && !game.paused && seats[game.turn].kind === 'human'
-  // while paused, the user decides the move of whoever is not human on the move
-  const choosing = !game.result && !game.reviewing && game.paused && seats[game.turn].kind !== 'human'
+  // while paused, the user can play any legal move for whoever is on the move
+  const choosing = !game.result && !game.reviewing && game.paused
   const lastPly = game.shown >= 0 ? game.plies[game.shown] : undefined
   const lastPhantom = [...game.plies].reverse().find((x) => x.by !== 'human' && x.decision)
 
@@ -280,7 +280,7 @@ export function GameScreen(p: GameProps) {
           {p.maiaStatus.state === 'loading' && seats[game.thinking].kind === 'phantom' ? ', waiting for Maia to download' : ''}…
         </span>
       ) : choosing ? (
-        <span>Paused. Move a piece, or pick from their book, to choose {seatName(seats[game.turn])}'s move.</span>
+        <span>Paused. Move a piece, or pick from their book, to choose {seats[game.turn].kind === 'human' ? 'your' : `${seatName(seats[game.turn])}'s`} move.</span>
       ) : game.paused ? (
         <span>Paused.</span>
       ) : watching ? (
@@ -293,7 +293,7 @@ export function GameScreen(p: GameProps) {
 
   const actions = (
     <div className="actions">
-      <button className={`btn-secondary${game.paused ? ' on' : ''}`} onClick={() => game.setPaused(!game.paused)} title="Pause: choose any move for a phantom (space)" disabled={!!game.result}>{game.paused ? '▶ Resume' : '❚❚ Pause'}</button>
+      <button className={`btn-secondary${game.paused ? ' on' : ''}`} onClick={() => game.setPaused(!game.paused)} title="Pause: play any move for either side (space)" disabled={!!game.result}>{game.paused ? '▶ Resume' : '❚❚ Pause'}</button>
       {!watching && <button className="btn-secondary" onClick={game.takeBack} disabled={!game.canTakeBack} title="Take back (t)"><Icons.undo size={18} /> Take back</button>}
       <button className="btn-secondary" onClick={flip} title="Flip board (f)" aria-label="Flip board"><Icons.flip size={18} /></button>
       <button
@@ -382,7 +382,7 @@ export function GameScreen(p: GameProps) {
         {chatLog}
       </>
     ) : tab === 'book' ? (
-      <BookPanel tree={bookTree} fen={game.shownFen} name={bookSeat ? seatName(bookSeat) : undefined} toMove={bookSeatColor === game.turn} onPick={choosing && bookSeatColor === game.turn ? game.forceMove : undefined} />
+      <BookPanel tree={bookTree} fen={game.shownFen} name={bookSeat ? seatName(bookSeat) : undefined} toMove={bookSeatColor === game.turn} onPick={choosing && seats[game.turn].kind === 'phantom' && bookSeatColor === game.turn ? game.forceMove : undefined} />
     ) : (
       players
     )

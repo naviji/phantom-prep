@@ -311,16 +311,16 @@ export function useGame(o: Options) {
     [fen, push, result, turn, paused],
   )
 
-  /** While paused, plays `uci` for whoever is not human on the move: the user decides the phantom's (or engine's) move. */
+  /** While paused, plays `uci` for whoever is on the move, whatever the seat: the user decides any side's move. */
   const forceMove = useCallback(
     (uci: string): boolean => {
       const s = live.current.seats[turn]
-      if (result || !pausedRef.current || s.kind === 'human') return false
+      if (result || !pausedRef.current) return false
       const c = new Chess(fen)
       try {
         const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
         push(
-          { san: m.san, uci: uci.slice(0, 4) + (m.promotion ?? ''), fen: c.fen(), color: turn, by: s.kind, name: s.kind === 'stockfish' ? 'Stockfish' : s.player.profile.displayName, decision: { source: 'manual', uci } },
+          { san: m.san, uci: uci.slice(0, 4) + (m.promotion ?? ''), fen: c.fen(), color: turn, by: s.kind, name: s.kind === 'human' ? 'You' : s.kind === 'stockfish' ? 'Stockfish' : s.player.profile.displayName, decision: s.kind === 'human' ? undefined : { source: 'manual', uci } },
           !!m.captured,
           { check: c.inCheck(), castle: m.isKingsideCastle() || m.isQueensideCastle(), promo: !!m.promotion },
         )
