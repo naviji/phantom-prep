@@ -37,6 +37,7 @@ export interface GameProps {
   stockfish: () => Stockfish
   analysisEngine: () => Stockfish
   gameKey: number
+  startFen?: string
   onRematch: () => void
   onSwitchSides: () => void
   /** Swap who plays White and Black, keeping the position and the board as they are. */
@@ -109,6 +110,7 @@ export function GameScreen(p: GameProps) {
     clock: p.clock,
     timeClass: p.options.timeClass,
     gameKey: p.gameKey,
+    startFen: p.startFen,
   })
   const mobile = useMedia('(max-width: 860px)')
   const [tab, setTab] = useState<Tab>('moves')
@@ -145,8 +147,8 @@ export function GameScreen(p: GameProps) {
   const flip = () => setOrientation((o) => opposite(o))
 
   const names = { white: seatName(seats.white), black: seatName(seats.black) }
-  const pgn = () => buildPgn({ white: names.white === 'You' ? 'You' : names.white, black: names.black, sans: game.plies.map((x) => x.san), result: game.result })
-  const lichessUrl = lichessAnalysisUrl(game.plies.map((x) => x.san), orientation)
+  const pgn = () => buildPgn({ white: names.white === 'You' ? 'You' : names.white, black: names.black, sans: game.plies.map((x) => x.san), result: game.result, startFen: p.startFen })
+  const lichessUrl = lichessAnalysisUrl(game.plies.map((x) => x.san), orientation, p.startFen)
   const copyPgn = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(pgn())

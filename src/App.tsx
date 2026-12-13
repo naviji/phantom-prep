@@ -45,6 +45,7 @@ export default function App() {
   const [userRating, setUserRating] = useState(() => pref('userRating', 1500))
   const [seats, setSeats] = useState<Seats>({ white: { kind: 'human' }, black: { kind: 'human' } })
   const [gameKey, setGameKey] = useState(0)
+  const [startFen, setStartFen] = useState<string | undefined>()
   const [toastText, setToastText] = useState<string | null>(null)
 
   useEffect(() => setPref('site', site), [site])
@@ -142,8 +143,9 @@ export default function App() {
     }
   }
 
-  const startGame = () => {
+  const startGame = (fen?: string) => {
     if (!player) return
+    setStartFen(fen)
     const color: Color = userColor === 'random' ? (Math.random() < 0.5 ? 'white' : 'black') : userColor
     const phantom = phantomSeat(player)
     setSeats(color === 'white' ? { white: { kind: 'human' }, black: phantom } : { white: phantom, black: { kind: 'human' } })
@@ -208,7 +210,7 @@ export default function App() {
             setClock={setClock}
             speed={speed}
             setSpeed={setSpeed}
-            onPlay={startGame}
+            onPlay={(fen) => startGame(fen)}
             onBack={goHome}
             onExport={(k) => exportGames(k)}
           />
@@ -234,6 +236,7 @@ export default function App() {
             stockfish={stockfish}
             analysisEngine={analysisEngine}
             gameKey={gameKey}
+            startFen={startFen}
             onRematch={() => setGameKey((k) => k + 1)}
             onSwapSides={() => setSeats((s) => ({ white: s.black, black: s.white }))}
             onSwitchSides={() => {

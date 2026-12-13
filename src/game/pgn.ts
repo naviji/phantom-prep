@@ -6,7 +6,7 @@ export function resultTag(r: GameResult | null): string {
   return r.winner === 'white' ? '1-0' : r.winner === 'black' ? '0-1' : '1/2-1/2'
 }
 
-export function buildPgn(o: { white: string; black: string; sans: string[]; result: GameResult | null; event?: string }): string {
+export function buildPgn(o: { white: string; black: string; sans: string[]; result: GameResult | null; event?: string; startFen?: string }): string {
   const d = new Date()
   const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`
   const res = resultTag(o.result)
@@ -18,8 +18,9 @@ export function buildPgn(o: { white: string; black: string; sans: string[]; resu
     `[Black "${o.black}"]`,
     `[Result "${res}"]`,
     o.result ? `[Termination "${o.result.reason}"]` : '',
+    o.startFen ? `[SetUp "1"]\n[FEN "${o.startFen}"]` : '',
     '',
-    `${movetext(o.sans)} ${res}`.trim(),
+    `${o.startFen?.split(' ')[1] === 'b' ? movetext(['…', ...o.sans]).replace('1. … ', '1... ') : movetext(o.sans)} ${res}`.trim(),
     '',
   ].filter((l, i) => l !== '' || i > 5).join('\n')
 }
@@ -29,7 +30,8 @@ export function buildPgn(o: { white: string; black: string; sans: string[]; resu
  * reads them from the path without decoding it, with _ for spaces, so the
  * moves are written with URL-safe characters only (check marks dropped).
  */
-export function lichessAnalysisUrl(sans: string[], orientation: 'white' | 'black'): string {
+export function lichessAnalysisUrl(sans: string[], orientation: 'white' | 'black', startFen?: string): string {
+  if (startFen && !sans.length) return `https://lichess.org/analysis/${startFen.replace(/ /g, '_')}${orientation === 'black' ? '?color=black' : ''}`
   const text = movetext(sans.map((s) => s.replace(/[+#!?]/g, ''))).replace(/ /g, '_')
   return `https://lichess.org/analysis/pgn/${text}${orientation === 'black' ? '?color=black' : ''}`
 }

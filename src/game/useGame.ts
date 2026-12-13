@@ -72,6 +72,8 @@ interface Options {
   timeClass: TimeClass
   /** Changes when a new game starts. */
   gameKey: number
+  /** Position the game starts from; the standard start when omitted. */
+  startFen?: string
 }
 
 interface ClockState {
@@ -112,10 +114,10 @@ export function useGame(o: Options) {
   }, [])
 
   const chess = useMemo(() => {
-    const c = new Chess()
+    const c = new Chess(o.startFen ?? START_FEN)
     for (const p of plies) c.move(p.san)
     return c
-  }, [plies])
+  }, [plies, o.startFen])
   const fen = chess.fen()
   const turn: Color = chess.turn() === 'w' ? 'white' : 'black'
   const result = ended ?? resultOf(chess)
@@ -373,7 +375,7 @@ export function useGame(o: Options) {
     clocksOn: !!clocks,
     shown,
     reviewing: viewIndex !== null,
-    shownFen: shown >= 0 ? plies[shown].fen : START_FEN,
+    shownFen: shown >= 0 ? plies[shown].fen : (o.startFen ?? START_FEN),
     go,
     userMove,
     forceMove,

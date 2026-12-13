@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { parseFen, withTurn } from '../game/fen'
 import { Flag, SeatAvatar } from '../components/avatars'
 import { Icons } from '../components/ui'
 import type { ClockSetting } from '../game/useGame'
@@ -43,13 +45,21 @@ interface Props {
   setClock: (c: ClockSetting | null) => void
   speed: 'instant' | 'human'
   setSpeed: (s: 'instant' | 'human') => void
-  onPlay: () => void
+  /** Starts the game, from `fen` when given or the standard position. */
+  onPlay: (fen?: string) => void
   onBack: () => void
   onExport: (kind: 'json' | 'pgn') => void
 }
 
 export function Opponent(p: Props) {
   const { player } = p
+  const [fenText, setFenText] = useState('')
+  const [fenTurn, setFenTurn] = useState<Color | null>(null)
+  const parsed = fenText.trim() ? parseFen(fenText) : null
+  const fenError = parsed && 'error' in parsed ? parsed.error : null
+  const fenOk = parsed && !('error' in parsed) ? parsed : null
+  const turn = fenTurn ?? fenOk?.turn ?? 'white'
+  const play = () => p.onPlay(fenOk ? withTurn(fenOk.fen, turn) : undefined)
   const prof = player.profile
   const tc = player.options.timeClass
   const stats = prof.stats[tc]
@@ -138,9 +148,37 @@ export function Opponent(p: Props) {
               <button className={p.speed === 'instant' ? 'on' : ''} onClick={() => p.setSpeed('instant')}>Instant</button>
             </div>
           </div>
+          <div className="setup-row">
+            <span className="setup-label">Start from</span>
+            <input
+              className="fen-input"
+              style={{ flex: 1, minWidth: 220 }}
+              placeholder="Paste a FEN (optional, default: starting position)"
+              aria-label="FEN"
+              spellCheck={false}
+              value={fenText}
+              onChange={(e) => {
+                setFenText(e.target.value)
+                setFenTurn(null)
+              }}
+            />
+          </div>
+          {fenText.trim() && (
+            <div className="setup-row">
+              <span className="setup-label">To move</span>
+              <div className="seg" role="radiogroup" aria-label="Side to move">
+                {(['white', 'black'] as const).map((c) => (
+                  <button key={c} role="radio" aria-checked={fenOk ? turn === c : false} className={fenOk && turn === c ? 'on' : ''} disabled={!fenOk} onClick={() => setFenTurn(c)}>
+                    {c === 'white' ? 'White' : 'Black'}
+                  </button>
+                ))}
+              </div>
+              {fenError && <span className="small" style={{ color: 'var(--red, #e5534b)' }} role="alert">{fenError}</span>}
+            </div>
+          )}
         </div>
 
-        <button className="btn-primary btn-xl" onClick={p.onPlay} autoFocus>Play</button>
+        <button className="btn-primary btn-xl" onClick={play} disabled={!!fenError} autoFocus>Play</button>
         <div className="export-links small">
           Save these games: <button className="link" onClick={() => p.onExport('pgn')}>PGN</button> ·{' '}
           <button className="link" onClick={() => p.onExport('json')}>Phantom Prep file</button>
