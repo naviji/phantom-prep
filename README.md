@@ -80,9 +80,10 @@ npx tsx scripts/maia-smoke.ts /tmp/maia3.onnx   # Maia's top moves for a few pos
 
 ## Limitations
 
-- Sounds are synthesised in the browser, not chess.com's.
 - The tree keeps the first 60 plies of each game.
 
 ## License
 
 GPL-3.0, as are OpeningTree and Maia, from which parts of this code are adapted.
+
+The game sounds in `public/sound/lichess-sfx/` are Lichess's "sfx" sound set by [Enigmahack](https://github.com/Enigmahack), from [lila](https://github.com/lichess-org/lila), under the AGPLv3+ (see the README in that folder).

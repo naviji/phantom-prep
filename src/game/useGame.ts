@@ -268,7 +268,9 @@ export function useGame(o: Options) {
   // a word from the phantoms at the end
   useEffect(() => {
     if (!result) return
-    playSound('end')
+    // a win or loss from the human's side; a draw, or a game between bots, sounds neutral
+    const human = (['white', 'black'] as Color[]).find((c) => live.current.seats[c].kind === 'human')
+    playSound(!human || result.winner === null ? 'draw' : result.winner === human ? 'victory' : 'defeat')
     for (const c of ['white', 'black'] as Color[]) {
       if (live.current.seats[c].kind === 'phantom') say(c, endComment(result.winner === null ? null : result.winner === c))
     }

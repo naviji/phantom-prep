@@ -1,12 +1,57 @@
 /**
- * Game sounds, synthesised with Web Audio so the site ships no audio files
- * (the sounds of chess sites are their own). Each event gets a distinct cue,
- * as players are used to: a wooden tock for a move, a sharper double knock
- * for a capture, a sliding pair for castling, a bright ping for check, a
- * rising chime to start and a two-note bell at the end.
+ * Game sounds. Moves, captures, check, the start and the end of a game use
+ * Lichess's "sfx" sound set by Enigmahack (AGPLv3+, see
+ * public/sound/lichess-sfx/README.md), decoded once with Web Audio so they
+ * play without delay. Lichess has no free sound for an illegal move, so that
+ * one is still synthesised.
  */
 export type SoundKind =
-  | 'start' | 'move' | 'move-opponent' | 'capture' | 'castle' | 'check' | 'promote' | 'illegal' | 'end' | 'lowtime'
+  | 'start' | 'move' | 'move-opponent' | 'capture' | 'castle' | 'check' | 'promote' | 'illegal' | 'lowtime'
+  | 'victory' | 'defeat' | 'draw'
+
+const FILES: Partial<Record<SoundKind, string>> = {
+  start: 'GenericNotify',
+  move: 'Move',
+  'move-opponent': 'Move',
+  castle: 'Move',
+  promote: 'Move',
+  capture: 'Capture',
+  check: 'Check',
+  lowtime: 'LowTime',
+  victory: 'Victory',
+  defeat: 'Defeat',
+  draw: 'Draw',
+}
+const buffers = new Map<string, AudioBuffer>()
+let loading: Promise<void> | null = null
+
+/** Fetches and decodes every sound once; later calls reuse the result. */
+function load(a: AudioContext): Promise<void> {
+  loading ??= Promise.all(
+    [...new Set(Object.values(FILES))].map(async (name) => {
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}sound/lichess-sfx/${name}.mp3`)
+        if (!res.ok) return
+        buffers.set(name, await a.decodeAudioData(await res.arrayBuffer()))
+      } catch {
+        /* offline or undecodable: that sound stays silent */
+      }
+    }),
+  ).then(() => undefined)
+  return loading
+}
+
+function playBuffer(a: AudioContext, name: string) {
+  const buf = buffers.get(name)
+  if (!buf) return false
+  const src = a.createBufferSource()
+  src.buffer = buf
+  const g = a.createGain()
+  g.gain.value = 0.8
+  src.connect(g).connect(a.destination)
+  src.start()
+  return true
+}
 
 let ctx: AudioContext | null = null
 let enabled = typeof localStorage === 'undefined' || localStorage.getItem('pp-sound') !== 'off'
@@ -32,23 +77,6 @@ function audio(): AudioContext | null {
   }
 }
 
-/** A short filtered noise burst: wood on wood. */
-function knock(a: AudioContext, at: number, freq: number, gain: number, len = 0.07) {
-  const buf = a.createBuffer(1, Math.ceil(a.sampleRate * len), a.sampleRate)
-  const d = buf.getChannelData(0)
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 6)
-  const src = a.createBufferSource()
-  src.buffer = buf
-  const filter = a.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = freq
-  filter.Q.value = 2.5
-  const g = a.createGain()
-  g.gain.value = gain
-  src.connect(filter).connect(g).connect(a.destination)
-  src.start(at)
-}
-
 function tone(a: AudioContext, at: number, freq: number, dur: number, gain = 0.12, type: OscillatorType = 'sine') {
   const o = a.createOscillator()
   const g = a.createGain()
@@ -65,44 +93,11 @@ function tone(a: AudioContext, at: number, freq: number, dur: number, gain = 0.1
 export function playSound(kind: SoundKind) {
   const a = audio()
   if (!a) return
-  const t = a.currentTime + 0.005
-  switch (kind) {
-    case 'move':
-      knock(a, t, 1150, 2)
-      break
-    case 'move-opponent':
-      knock(a, t, 950, 2)
-      break
-    case 'capture':
-      knock(a, t, 1500, 2.4)
-      knock(a, t + 0.04, 800, 1.8)
-      break
-    case 'castle':
-      knock(a, t, 1100, 1.8)
-      knock(a, t + 0.09, 1250, 1.6)
-      break
-    case 'check':
-      knock(a, t, 1200, 1.8)
-      tone(a, t + 0.01, 1318.5, 0.18, 0.06, 'triangle')
-      break
-    case 'promote':
-      knock(a, t, 1150, 1.8)
-      tone(a, t + 0.02, 784, 0.12, 0.07)
-      tone(a, t + 0.1, 1046.5, 0.2, 0.07)
-      break
-    case 'illegal':
-      tone(a, t, 180, 0.12, 0.08, 'square')
-      break
-    case 'start':
-      tone(a, t, 523.25, 0.25, 0.08)
-      tone(a, t + 0.09, 783.99, 0.35, 0.08)
-      break
-    case 'end':
-      tone(a, t, 659.25, 0.5, 0.1)
-      tone(a, t + 0.16, 523.25, 0.7, 0.1)
-      break
-    case 'lowtime':
-      tone(a, t, 880, 0.08, 0.05, 'square')
-      break
+  const file = FILES[kind]
+  if (file) {
+    // the first sound of a session may arrive before the files are decoded
+    if (!playBuffer(a, file)) void load(a).then(() => playBuffer(a, file))
+    return
   }
+  if (kind === 'illegal') tone(a, a.currentTime + 0.005, 180, 0.12, 0.08, 'square')
 }
