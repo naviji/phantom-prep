@@ -255,8 +255,15 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; background: v
 .chat-bubble {
   position: absolute; left: 56px; z-index: 6; max-width: min(360px, 80%); background: #fff; color: #2b2a27;
   border-radius: 10px; padding: 8px 12px; font-size: 0.88rem; line-height: 1.35; box-shadow: 0 6px 18px rgba(0,0,0,0.35);
-  animation: pop 0.25s ease; pointer-events: none;
+  animation: pop 0.25s ease; display: flex; align-items: flex-start; gap: 6px; pointer-events: none;
 }
+.chat-text { flex: 1; min-width: 0; }
+.chat-close {
+  flex: none; border: 0; background: transparent; color: #8a8782; font-size: 1.15rem; line-height: 1;
+  width: 22px; height: 22px; margin: -2px -6px -2px 0; border-radius: 4px; cursor: pointer; padding: 0;
+  pointer-events: auto;
+}
+.chat-close:hover { background: #ecebe9; color: #2b2a27; }
 .board-column > .player-bar:first-child .chat-bubble { top: calc(100% - 2px); }
 .board-column > .player-bar:first-child .chat-bubble::before { content: ''; position: absolute; top: -7px; left: 14px; border: 7px solid transparent; border-top: 0; border-bottom-color: #fff; }
 .board-column > .player-bar:last-child .chat-bubble { bottom: calc(100% - 2px); }

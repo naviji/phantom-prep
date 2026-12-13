@@ -69,18 +69,30 @@ function useAnalysis(on: boolean, fen: string, engine: () => Stockfish) {
   return analysis
 }
 
-/** The latest chat line from each side, kept on screen for a few seconds. */
+const BUBBLE_MS = 5000
+
+/**
+ * The latest chat line from each side, kept on screen for a few seconds or
+ * until closed. Each side has its own timer, so one side speaking does not
+ * keep the other side's bubble up.
+ */
 function useBubbles(chat: ChatLine[]) {
   const [bubbles, setBubbles] = useState<Partial<Record<Color, ChatLine>>>({})
+  const timers = useRef<Partial<Record<Color, ReturnType<typeof setTimeout>>>>({})
+  const dismiss = useCallback((from: Color) => {
+    clearTimeout(timers.current[from])
+    setBubbles((b) => (b[from] ? { ...b, [from]: undefined } : b))
+  }, [])
   const last = chat[chat.length - 1]
   useEffect(() => {
     if (!last || last.from === 'system') return
     const from = last.from
+    clearTimeout(timers.current[from])
     setBubbles((b) => ({ ...b, [from]: last }))
-    const t = setTimeout(() => setBubbles((b) => (b[from]?.id === last.id ? { ...b, [from]: undefined } : b)), 5500)
-    return () => clearTimeout(t)
+    timers.current[from] = setTimeout(() => setBubbles((b) => (b[from]?.id === last.id ? { ...b, [from]: undefined } : b)), BUBBLE_MS)
   }, [last])
-  return bubbles
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
+  return { bubbles, dismiss }
 }
 
 export function GameScreen(p: GameProps) {
@@ -115,7 +127,7 @@ export function GameScreen(p: GameProps) {
   const bottom = orientation
   const top = opposite(orientation)
   const analysis = useAnalysis(engineOn, game.shownFen, p.analysisEngine)
-  const bubbles = useBubbles(game.chat)
+  const { bubbles, dismiss: dismissBubble } = useBubbles(game.chat)
 
   // the game-over dialog opens once per result
   useEffect(() => {
@@ -230,6 +242,7 @@ export function GameScreen(p: GameProps) {
       game={game}
       fen={game.shownFen}
       chatLine={bubbles[c]}
+      onCloseChat={() => dismissBubble(c)}
       thinking={game.thinking === c}
       maiaRatingShown={seats[c].kind === 'phantom' ? (seats[c] as Extract<Seat, { kind: 'phantom' }>).rating : undefined}
     />

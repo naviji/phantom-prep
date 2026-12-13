@@ -32,12 +32,13 @@ function Clock({ ms, running, color }: { ms: number; running: boolean; color: Co
 
 // ---------- player bar ----------
 
-export function PlayerBar({ seat, color, game, fen, chatLine, thinking, maiaRatingShown }: {
+export function PlayerBar({ seat, color, game, fen, chatLine, onCloseChat, thinking, maiaRatingShown }: {
   seat: Seat
   color: Color
   game: Game
   fen: string
   chatLine?: ChatLine
+  onCloseChat?: () => void
   thinking: boolean
   maiaRatingShown?: number
 }) {
@@ -67,7 +68,10 @@ export function PlayerBar({ seat, color, game, fen, chatLine, thinking, maiaRati
       {game.clocksOn && <Clock ms={game.clockMs(color)} running={game.clockRunning(color)} color={color} />}
       {chatLine && (
         <div key={chatLine.id} className="chat-bubble" role="status">
-          {chatLine.text}
+          <span className="chat-text">{chatLine.text}</span>
+          {onCloseChat && (
+            <button type="button" className="chat-close" onClick={onCloseChat} aria-label="Close message" title="Close">×</button>
+          )}
         </div>
       )}
     </div>
