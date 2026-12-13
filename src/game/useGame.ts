@@ -210,7 +210,7 @@ export function useGame(o: Options) {
     setThinking(mover)
     setError(null)
     const started = performance.now()
-    const { settings, userRating, speed, timeClass } = live.current
+    const { settings, userRating, timeClass } = live.current
     const other = live.current.seats[opposite(mover)]
     const left = remaining(mover)
     const clockInfo = Number.isFinite(left) ? { remainingMs: left, incrementMs: (live.current.clock?.increment ?? 0) * 1000 } : undefined
@@ -230,14 +230,19 @@ export function useGame(o: Options) {
         (f) => live.current.maia().evaluate(f, seat.rating, oppRating).then((r) => r.policy),
         settings,
       )
-      const waitMs = speed === 'instant' ? 120 : thinkTimeMs({ decision: d, timeClass, ply: plies.length, clock: clockInfo })
-      return { uci: d.uci, decision: d, waitMs }
+      const humanMs = thinkTimeMs({ decision: d, timeClass, ply: plies.length, clock: clockInfo })
+      return { uci: d.uci, decision: d, waitMs: humanMs }
     }
 
     decide()
       .then(async ({ uci, decision, waitMs }) => {
-        const wait = waitMs - (performance.now() - started)
-        if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+        // the speed setting is read live, so switching it mid-think takes effect at once
+        while (!cancelled && seat.kind === 'phantom') {
+          const target = live.current.speed === 'instant' ? 120 : waitMs
+          const wait = target - (performance.now() - started)
+          if (wait <= 0) break
+          await new Promise((r) => setTimeout(r, Math.min(wait, 100)))
+        }
         if (cancelled) return
         const c = new Chess(fen)
         const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })

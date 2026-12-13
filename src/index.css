@@ -336,7 +336,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; background: v
 
 /* promotion */
 .promo-overlay { position: absolute; inset: 0; z-index: 10; background: rgba(0,0,0,0.35); }
-.promo-col { position: absolute; width: 12.5%; display: flex; flex-direction: column; background: #fff; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); overflow: hidden; animation: pop 0.15s ease; }
+.promo-col, .promo-col.cg-wrap { position: absolute; width: 12.5%; display: flex; flex-direction: column; background: #fff; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); overflow: hidden; animation: pop 0.15s ease; }
 .promo-col.top { top: 0; }
 .promo-col.bottom { bottom: 0; flex-direction: column-reverse; }
 .promo-piece { position: relative; aspect-ratio: 1; border: 0; background: #fff; padding: 0; }

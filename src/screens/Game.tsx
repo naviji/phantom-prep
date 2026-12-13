@@ -39,6 +39,8 @@ export interface GameProps {
   gameKey: number
   onRematch: () => void
   onSwitchSides: () => void
+  /** Swap who plays White and Black, keeping the position and the board as they are. */
+  onSwapSides: () => void
   onNewOpponent: () => void
   onExport: (kind: 'json' | 'pgn') => void
   onClearCache: () => void
@@ -110,7 +112,8 @@ export function GameScreen(p: GameProps) {
   })
   const mobile = useMedia('(max-width: 860px)')
   const [tab, setTab] = useState<Tab>('moves')
-  const [flipped, setFlipped] = useState(false)
+  // The board only turns when asked to; changing who plays which side never rotates it.
+  const [orientation, setOrientation] = useState<Color>(() => (seats.white.kind !== 'human' && seats.black.kind === 'human' ? 'black' : 'white'))
   const [engineOn, setEngineOn] = useState(false)
   const [showArrows, setShowArrows] = useState(true)
   const [sound, setSound] = useState(soundEnabled())
@@ -122,8 +125,6 @@ export function GameScreen(p: GameProps) {
   const [boardVersion, setBoardVersion] = useState(0)
   const [rematchSwap, setRematchSwap] = useState(false)
 
-  const baseOrientation: Color = game.humanColor ?? 'white'
-  const orientation: Color = flipped ? opposite(baseOrientation) : baseOrientation
   const bottom = orientation
   const top = opposite(orientation)
   const analysis = useAnalysis(engineOn, game.shownFen, p.analysisEngine)
@@ -140,7 +141,8 @@ export function GameScreen(p: GameProps) {
     }
     setOverOpen(false)
   }, [resultKey])
-  useEffect(() => setFlipped(false), [p.gameKey])
+  useEffect(() => setOrientation(game.humanColor ?? 'white'), [p.gameKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const flip = () => setOrientation((o) => opposite(o))
 
   const names = { white: seatName(seats.white), black: seatName(seats.black) }
   const pgn = () => buildPgn({ white: names.white === 'You' ? 'You' : names.white, black: names.black, sans: game.plies.map((x) => x.san), result: game.result })
@@ -200,7 +202,9 @@ export function GameScreen(p: GameProps) {
     ArrowDown: () => game.go(game.plies.length - 1),
     Home: () => game.go(-1),
     End: () => game.go(game.plies.length - 1),
-    f: () => setFlipped((x) => !x),
+    f: () => flip(),
+    x: () => p.onSwapSides(),
+    i: () => p.setSpeed(p.speed === 'instant' ? 'human' : 'instant'),
     e: () => setEngineOn((x) => !x),
     b: () => setTab('book'),
     t: () => game.canTakeBack && game.takeBack(),
@@ -288,7 +292,13 @@ export function GameScreen(p: GameProps) {
       ) : (
         <button className="btn-secondary" onClick={game.takeBack} disabled={!game.canTakeBack} title="Take back (t)"><Icons.undo size={18} /> Take back</button>
       )}
-      <button className="btn-secondary" onClick={() => setFlipped((x) => !x)} title="Flip board (f)" aria-label="Flip board"><Icons.flip size={18} /></button>
+      <button className="btn-secondary" onClick={flip} title="Flip board (f)" aria-label="Flip board"><Icons.flip size={18} /></button>
+      <button
+        className={`btn-secondary${p.speed === 'instant' ? ' on' : ''}`}
+        onClick={() => { p.setSpeed(p.speed === 'instant' ? 'human' : 'instant'); p.toast(p.speed === 'instant' ? 'Phantoms take human time' : 'Phantoms move instantly') }}
+        title="Phantom speed: instant or human time (i)"
+        aria-pressed={p.speed === 'instant'}
+      >⚡ Instant</button>
       <button className={`btn-secondary${engineOn ? ' on' : ''}`} onClick={() => setEngineOn((x) => !x)} title="Engine eval (e)" aria-pressed={engineOn}>
         <Icons.brain size={18} /> Eval
       </button>
@@ -425,6 +435,7 @@ export function GameScreen(p: GameProps) {
           <nav className="bottom-bar" aria-label="Game controls">
             <button onClick={() => setDialog('settings')} aria-label="Settings"><Icons.cog size={22} /><span>Settings</span></button>
             <button onClick={() => setSwap(bottom)} aria-label="Swap players"><Icons.user size={22} /><span>Swap</span></button>
+            <button onClick={p.onSwapSides} aria-label="Switch colours"><Icons.flip size={22} /><span>Colours</span></button>
             <button onClick={() => game.go(game.shown - 1)} aria-label="Previous move"><Icons.prev size={26} /><span>Back</span></button>
             <button onClick={() => game.go(game.shown + 1)} aria-label="Next move"><Icons.next size={26} /><span>Forward</span></button>
             <button onClick={p.onNewOpponent} aria-label="New opponent"><Icons.plus size={22} /><span>New</span></button>
@@ -449,6 +460,7 @@ export function GameScreen(p: GameProps) {
             <button className="link" onClick={copyPgn}>Copy PGN</button>
             <a className="link" href={lichessUrl} target="_blank" rel="noreferrer">Analyse on Lichess</a>
             <button className="link" onClick={() => setSwap(bottom)}>Swap players</button>
+            <button className="link" onClick={p.onSwapSides} title="Swap colours (x)">Switch colours</button>
           </div>
         </aside>
       )}

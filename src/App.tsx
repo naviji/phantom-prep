@@ -235,6 +235,7 @@ export default function App() {
             analysisEngine={analysisEngine}
             gameKey={gameKey}
             onRematch={() => setGameKey((k) => k + 1)}
+            onSwapSides={() => setSeats((s) => ({ white: s.black, black: s.white }))}
             onSwitchSides={() => {
               setSeats((s) => ({ white: s.black, black: s.white }))
               setGameKey((k) => k + 1)

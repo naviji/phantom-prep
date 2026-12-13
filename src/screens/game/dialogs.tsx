@@ -284,6 +284,8 @@ export const SHORTCUTS: [string, string][] = [
   ['← →', 'Previous / next move'],
   ['↑ ↓ or Home End', 'First / last move'],
   ['f', 'Flip the board'],
+  ['x', 'Switch colours (keeps the board as is)'],
+  ['i', 'Toggle instant / human-time phantom'],
   ['e', 'Engine eval on or off'],
   ['b', 'Show their book'],
   ['t', 'Take back'],
