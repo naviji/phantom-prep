@@ -17,6 +17,8 @@ const DRAW_RESULTS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient
 const CURRENT_MONTH_TTL = 10 * 60 * 1000
 
 export class LoadError extends Error {}
+/** A 404: the caller decides whether that means "no such player". */
+export class NotFoundError extends LoadError {}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -33,7 +35,7 @@ export async function getJson(url: string, signal: AbortSignal | undefined, site
       await sleep(1000 * 2 ** attempt)
       continue
     }
-    if (res.status === 404) throw new LoadError(`No ${site} player has that username.`)
+    if (res.status === 404) throw new NotFoundError(`No ${site} player has that username.`)
     if (!res.ok) throw new LoadError(`${site} answered ${res.status}. Try again in a minute.`)
     return res.json()
   }
@@ -103,6 +105,20 @@ export interface GamesProgress {
   total: number
   games: number
   cached: number
+  /** Months chess.com would not serve. */
+  skipped?: number
+}
+
+async function getMonth(url: string, signal?: AbortSignal): Promise<{ games?: ChessComGame[] } | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return (await getJson(url, signal)) as { games?: ChessComGame[] }
+    } catch (e) {
+      if (!(e instanceof NotFoundError)) throw e
+      if (attempt === 0) await sleep(1000)
+    }
+  }
+  return null
 }
 
 export async function fetchChessComGames(
@@ -114,7 +130,7 @@ export async function fetchChessComGames(
   const { archives } = (await getJson(`${API}/${username}/games/archives`, signal)) as { archives?: string[] }
   const wanted = selectArchives(archives ?? [], options.months)
   const games: RawGame[] = []
-  const p: GamesProgress = { done: 0, total: wanted.length, games: 0, cached: 0 }
+  const p: GamesProgress = { done: 0, total: wanted.length, games: 0, cached: 0, skipped: 0 }
   onProgress({ ...p })
   let fetched = 0
   for (const url of wanted) {
@@ -125,10 +141,18 @@ export async function fetchChessComGames(
       month = hit.value
       p.cached++
     } else {
-      const body = (await getJson(url, signal)) as { games?: ChessComGame[] }
-      month = (body.games ?? []).map(toRawGame).filter((g): g is RawGame => g !== null)
-      await cacheSet(key, month)
-      fetched++
+      // chess.com lists some months whose archive then answers 404, or
+      // answers 404 for a moment. That is a missing month, not a missing
+      // player: try once more, then skip it rather than fail the whole load.
+      const body = await getMonth(url, signal)
+      if (body) {
+        month = (body.games ?? []).map(toRawGame).filter((g): g is RawGame => g !== null)
+        await cacheSet(key, month)
+        fetched++
+      } else {
+        month = []
+        p.skipped = (p.skipped ?? 0) + 1
+      }
     }
     games.push(...month)
     p.done++

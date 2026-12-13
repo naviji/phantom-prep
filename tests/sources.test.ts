@@ -66,6 +66,15 @@ describe('chess.com', () => {
       .rejects.toThrow(/no rated daily games/)
   })
 
+  it('skips a month chess.com will not serve instead of calling the player unknown', async () => {
+    mockFetch()
+    const ok = globalThis.fetch as (url: string) => Promise<Response>
+    vi.stubGlobal('fetch', async (url: string) =>
+      /\/2025\/11$/.test(url) ? new Response('{}', { status: 404 }) : ok(url))
+    const p = await loadPlayer('chesscom', 'phantomtester', ALL_BLITZ, () => {})
+    expect([p.white.games, p.black.games]).toEqual([5, 3])
+  })
+
   it('keeps the last N months, newest first', () => {
     const urls = ['2024/01', '2025/06', '2025/11', '2025/12'].map((m) => `https://api.chess.com/pub/player/x/games/${m}`)
     expect(selectArchives(urls, 2, new Date(Date.UTC(2025, 11, 15)))).toEqual([urls[3], urls[2]])

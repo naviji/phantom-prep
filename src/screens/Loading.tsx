@@ -63,7 +63,7 @@ export function LoadingPanel({ state, maia, timeClass, onCancel, compact }: {
           title="Reading their games"
           detail={
             games
-              ? `${games.games.toLocaleString()} ${TIME_CLASS_LABEL[timeClass].toLowerCase()} games${games.cached ? ` · ${games.cached} ${state.site === 'chesscom' ? 'months' : 'games'} saved from last time` : ''}`
+              ? `${games.games.toLocaleString()} ${TIME_CLASS_LABEL[timeClass].toLowerCase()} games${games.cached ? ` · ${games.cached} ${state.site === 'chesscom' ? 'months' : 'games'} saved from last time` : ''}${games.skipped ? ` · ${games.skipped} month${games.skipped === 1 ? '' : 's'} unavailable` : ''}`
               : undefined
           }
         >
